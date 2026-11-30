@@ -5,6 +5,76 @@ Für jede neue Version einen eigenen Eintrag mit den tatsächlich durchgeführte
 selben Arbeitsschritt aktualisieren. Eine Versionsnummer dokumentiert den
 Projektstand; ein GitHub-Release oder Tag ist dadurch nicht automatisch erstellt.
 
+## 0.2.7
+
+- Doppelte Dateiimportfelder aus den XY-/UV-Profilkarten entfernt. Einziger
+  Import nun bei „Arbeitsraum & Drahtweg“: Dateiauswahl mit Zielseite,
+  Profilübernahme für beide Seiten und gemeinsamer Faktor für einheitenlose DXF.
+  Profilkarten und ihre Layoutkennungen für Einstellungen beibehalten.
+- Drag & Drop auf den umrandeten Importbereich und Canvas mit Hervorhebung
+  umgesetzt; mehrere Dateien je Drop abgewiesen und Browsernavigation durch
+  Dateidrops außerhalb verhindert. XY-/UV-Ziel und gemeinsame Profilübernahme
+  werden berücksichtigt.
+- Zentrierknopf als SVG-Symbol mit nach innen gerichteten Pfeilen, Tooltip
+  und Screenreader-Beschriftung dargestellt.
+- Manuelle Drahtpositionen für Ein-/Ausfahrt von sichtbaren Koordinatenfeldern
+  auf Modellklicks umgestellt. Ein Punkt setzt beide Enden parallel oder XY/UV
+  einzeln; räumliche Rückprojektion auf die markierte Stirnebene und Auswahl
+  im Seitenschnitt umgesetzt. Fadenkreuz, geplante Drahtlage und Punktstatus
+  angezeigt. Kantenrasten, Tastatur (Pfeile/Enter), Escape/Abbrechen ergänzt.
+  Auswahl aktiviert manuellen Zugang und schaltet Automatik aus; unvollständige
+  Punkte verhindern Planungsanfragen. Unterkante und Raumgrenzen vor Übernahme
+  geprüft, bestehende Serverprüfung/Heizvorlauf unverändert weiterverwendet.
+- Einstellbare Mindestsegmentzahl aus Oberfläche und Planungslogik entfernt.
+  Gemeinsame Bahn nur aus Eckpaaren und den relativen Wegpositionen aller
+  Kurvenstützpunkte aufgebaut, einschließlich Abbrandbahn. Gerade Abschnitte
+  nicht künstlich unterteilt; ältere `segments`-Eingaben ignoriert.
+  Bestehende Importauflösung und Segmentobergrenze beibehalten.
+- Version und betroffene Dokumentation auf 0.2.7 aktualisiert; kein Release
+  oder Tag angelegt.
+- Prüfung: vor Änderung 58/60, danach 60/62 Python-Tests erfolgreich. Zwei
+  zusätzliche Tests für automatische Rechtecksegmentierung, ignorierte Altfelder
+  und Erhalt beider Kurvenauflösungen bestanden. Die bekannten Fehler
+  `test_partial_contour_start_end` und `test_crossed_wire_surface` bleiben offen.
+  Erweiterter Chrome-Test außerhalb der Sandbox bestanden: zentraler Import,
+  Drop-Zielbereich/Canvas, XY/UV, Mehrfachdrop, DXF-Faktor, Zentriersymbol sowie
+  bestehender Layout-/Planungs-/Exportablauf. Browserstart innerhalb der Sandbox
+  scheiterte am GPU-Prozess. Keine Hardware- oder LXC-Prüfung durchgeführt.
+  Zusätzlich erweiterter Chrome-Test für manuelle Modellklicks außerhalb der
+  Sandbox bestanden: parallele und getrennte XY-/UV-Punkte, räumliches Modell
+  und Seitenschnitt, gesperrte Unterseite und Raumgrenzen, fehlende Punkte ohne
+  Anfrage, Übernahme in den berechneten Drahtweg, Tastatur/Abbruch, unveränderte
+  Profilpositionen, Demo-Reset und mobile Darstellung. Python erneut 60/62
+  mit denselben bekannten Fehlern. Kein physisches Touchgerät geprüft.
+
+## 0.2.6
+
+- Fest verschachtelte Bedienfelder in zehn einzeln anordenbare Karten im selben
+  Auftragsformular aufgeteilt: Maschinenmaße, Rohteil, Nullpunkte, Vorschau,
+  Schneidparameter, Ein-/Ausfahrt, Stromregler, XY-/UV-Import und Export.
+- „Layout bearbeiten“ mit Maus-/Touchgriffen, Zielmarkierung, automatischem
+  Scrollen, Vor-/Zurückschaltflächen und Tastaturalternativen ergänzt.
+  Volle/halbe Breite je Feld; auf schmalen Bildschirmen einspaltig.
+- Layoutentwurf, Speichern im Browser, Abbrechen und Standardlayout umgesetzt.
+  Gespeicherte Kennungen/Breiten validiert; neue Felder nach Updates ergänzt;
+  fehlerhafter oder gesperrter Speicher mit Rückfall und Hinweis behandelt.
+  Nur Layoutdaten gespeichert, keine Aufträge oder Profile.
+- Bestehende Formularelemente beim Umordnen erhalten; Layoutwerkzeuge von
+  CAM-Invalidierung ausgenommen. Navigation folgt der tatsächlichen Reihenfolge;
+  Demoauftrag setzt das Layout nicht zurück.
+- Version und betroffene Dokumentation auf 0.2.6 aktualisiert. Kein Release
+  oder Tag angelegt.
+- Prüfung: erweiterter Chrome-Test außerhalb der Sandbox bestanden, einschließlich
+  Reihenfolge/Breite, Speichern und Neuladen, Abbrechen, Rücksetzen,
+  synthetischen Pointer-Ereignissen, Tastatur, 360-px-Darstellung sowie beschädigtem
+  und gesperrtem Speicher. Bestehende Import-/Planungs-/Exportprüfungen mit
+  umgeordneten Feldern sowie Erhalt von Dateiauswahl und fertigem Export während
+  Layoutänderungen bestanden. Layoutmodus bei 1440 px im Screenshot kontrolliert.
+  Python: 58/60 erfolgreich; bekannte Fehler
+  `test_partial_contour_start_end` und `test_crossed_wire_surface` bleiben offen.
+  Browserstart innerhalb der Sandbox scheiterte am GPU-Prozess. Keine Prüfung
+  auf physischem Touchgerät, an Hardware oder per LXC-Installation durchgeführt.
+
 ## 0.2.5
 
 - Künftige Versionsziele in der Roadmap an den tatsächlichen CAM-Stand

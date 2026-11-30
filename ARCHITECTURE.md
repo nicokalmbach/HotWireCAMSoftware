@@ -7,6 +7,8 @@ HTML-Seite mit Jinja; der Browser bedient die Planungs-API per JavaScript und ze
 ein Canvas-Drahtmodell. Es gibt keine Datenbank und keine Anbindung an eine Maschine.
 Uploads und Aufträge bleiben im Speicher; Profile werden nach dem Import im Browser
 gehalten und für jede Berechnung erneut gesendet.
+Nur die Anordnung der Bedienfelder wird auf Wunsch im lokalen Browserspeicher
+gehalten; Aufträge und Profile werden dort nicht gespeichert.
 
 | Bestandteil | Aufgabe |
 | --- | --- |
@@ -22,6 +24,7 @@ gehalten und für jede Berechnung erneut gesendet.
 | `templates/index.html` | Deutschsprachiges Auftragsformular und Vorschau-/Exportbereich |
 | `static/css/style.css` | Gestaltung und responsive Darstellung |
 | `static/js/cam.js` | Imports, Formularzustand, Aufbereitung der Live-Szene, Animation, `.nc`-Download |
+| `static/js/layout.js` | Bedienfelder verschieben, Breite wählen, Layoutentwurf und lokale Speicherung |
 | `static/js/program.js` | Zwischenposition und Wiedergabe aus rückgelesenen G0/G1-Sätzen, F und Heizstatus |
 | `static/js/workspace.js` | Canvas-Zeichnung von Arbeitsraum, Block, Bemaßung, Konturentwurf und berechneten Bahnen |
 | `requirements.txt` | Flask, ezdxf, svgelements und Shapely; Versionsbereiche in der Datei |
@@ -31,14 +34,53 @@ gehalten und für jede Berechnung erneut gesendet.
 
 Die Seitennavigation markiert den aktuellen Arbeitsbereich dynamisch in `cam.js`.
 Ankerklicks und Hashwechsel aktualisieren die Auswahl direkt; beim Scrollen und
-bei Größenänderungen folgt sie der Abschnittsposition im Browser. Am Seitenende
-wird auch der kurze Exportbereich aktiv. `aria-current="location"` kennzeichnet
+bei Größenänderungen folgt sie der Abschnittsposition im Browser. Die Linkziele
+werden anhand ihrer tatsächlichen Position sortiert, auch nach Layoutänderungen.
+Am Seitenende wird der letzte dieser Bereiche aktiv. `aria-current="location"` kennzeichnet
 den aktiven Link zusätzlich für assistive Technologien.
 
 1. Der Browser ruft `http://127.0.0.1:5001/` auf.
 2. Die Route `index()` rendert `templates/index.html`.
 3. Der Context Processor `inject_version()` stellt `app_version` aus `version.py` bereit.
 4. Der Browser lädt das Stylesheet über die statische Flask-Route nach.
+
+## Anpassbares Bedienlayout
+
+`#workspace-panels` ist ein CSS-Grid mit zehn eigenständigen Karten. Alle Karten,
+einschließlich Vorschau und Export, gehören zu `#job-form`. Stabile `data-layout-id`
+kennzeichnen Maschinenmaße, Rohteil, Nullpunkte, Vorschau, Schneidparameter,
+Zugänge, Stromregler, XY-/UV-Profileinstellungen und Export. `data-layout-width` enthält `full`
+oder `half`. Oberhalb von 1100 px Fensterbreite stehen zwei halbe Karten bei
+passender Reihenfolge nebeneinander; darunter werden alle Karten einspaltig.
+
+`layout.js` lädt vor der CAM-Bedienung die gespeicherte Reihenfolge und verschiebt
+die vorhandenen DOM-Knoten. Feldnamen, Formularzuordnung, Ereignisbehandlung,
+Dateiauswahl, Canvas und laufender CAM-Zustand bleiben erhalten. Die DOM-Reihenfolge
+bestimmt auch die Tastaturreihenfolge; CSS-`order` wird nicht verwendet.
+Layoutwerkzeuge haben keine Auftragsfeldnamen und sind von der
+Eingabeinvalidierung in `cam.js` ausgenommen. Ein Formularreset durch den
+Demoauftrag übernimmt anschließend wieder die aktuelle Layoutbreite.
+
+Der Layoutmodus arbeitet mit einer Kopie des aktuellen Layouts. Pointer-Ereignisse
+am Griff unterstützen Maus und Touch; Zielmarkierung und automatisches Scrollen
+am Fensterrand begleiten das Ziehen. Erst Loslassen verschiebt die Karte; Escape,
+Pointerabbruch oder Fokusverlust brechen den Ziehvorgang ab. Schaltflächen und
+Pfeiltasten/Pos1/Ende bieten eine Tastaturalternative. „Abbrechen“ stellt die Kopie
+wieder her; „Standardlayout“ setzt nur den Entwurf zurück. Ein
+`workspace-layout-change`-Ereignis aktualisiert die Seitennavigation.
+
+Erst „Speichern“ schreibt `localStorage['hotwirecam.workspace-layout.v1']` als
+`{version: 1, panels: [{id, width}, ...]}`. Die Schemaversion ist unabhängig von
+der Anwendungsversion, damit das Layout bei Updates erhalten bleibt. Unbekannte
+oder doppelte Kennungen werden ignoriert, fehlende Karten mit ihren Standardbreiten
+ergänzt und ungültige Breiten ersetzt. Ungültiges JSON oder eine unbekannte
+Schemaversion laden das Standardlayout mit Hinweis. Bei gesperrtem Speicher bleibt
+das Layout für die aktuelle Seite bedienbar; fehlende Persistenz wird angezeigt.
+
+Es gibt keine Layout-API, keine neue Abhängigkeit und keine Anmeldung für diesen
+Modus. Die Einstellung gilt je Browserprofil und Origin (Protokoll/Host/Port),
+nicht zentral für alle Benutzer oder Geräte. Auftrags-/Profildaten und
+Maschinenfreigaben sind kein Bestandteil des gespeicherten Layouts.
 
 ## Betrieb im Debian-13-LXC-Container
 
@@ -77,9 +119,16 @@ auf dem Zielsystem zu prüfen. Siehe [Installationsanleitung](INSTALLATION_DEBIA
 
 ## Import und Planungsdaten
 
-Die Checkbox bei der XY-Eingabe verwendet im Browser dieselben importierten Daten
-und dieselbe Konturauswahl für beide Seiten. UV-Import, Einheitenfaktor und
-Konturauswahl sind währenddessen gesperrt; Start/Ende und Richtung bleiben unabhängig.
+Der Dateiimport befindet sich ausschließlich in „Arbeitsraum & Drahtweg“.
+Ein gemeinsames verborgenes Dateifeld wird über den Importknopf geöffnet;
+`insert-side` bestimmt für Dateiauswahl und Drop das Ziel XY oder UV.
+Ein gemeinsamer Einheitenfaktor unter „DXF-Importoptionen“ gilt für den nächsten
+Import einer einheitenlosen DXF. Die separaten Profilkarten enthalten nur noch
+Dateiinformationen, Konturauswahl, Position, Skalierung, Start/Ende und Richtung.
+Die Checkbox im Importbereich verwendet im Browser dieselben importierten Daten
+und dieselbe Konturauswahl für beide Seiten. Währenddessen ist das UV-Importziel
+gesperrt und eine zuvor gewählte UV-Seite wird auf XY umgestellt. Die UV-Konturauswahl
+ist ebenfalls gesperrt; Start/Ende und Richtung bleiben unabhängig.
 Der Browser koppelt die Mittelpunkte der skalierten gesamten Dateiausdehnungen:
 `Zentrum = Position + skalierte Ausdehnung / 2`. Bei Positions-/Skalierungsänderung
 einer Seite wird die andere Positionsangabe entsprechend nachgeführt. Dies gilt
@@ -179,9 +228,12 @@ nur noch als berechnete Profilebenen in `room` zurückgegeben.
    Bei unterschiedlicher Anzahl der Teilabschnitte wird die Planung abgewiesen.
    Nur innerhalb jedes Eckpaars proportional zur jeweiligen Abschnittslänge
    interpolieren: Beide Profile erreichen die nächste Ecke im selben G1-Block.
-   Die längere relative Teilstrecke bestimmt die Unterteilung aus der gewünschten
-   Mindestanzahl. Die relativen Wegpositionen aller Stützpunkte beider Abschnitte
-   werden zusätzlich gemeinsam eingefügt, um die Kurvenauflösung zu erhalten;
+   Die Unterteilung entsteht automatisch ausschließlich aus den relativen
+   Wegpositionen aller Stützpunkte beider Abschnitte. Dadurch bleibt die
+   Kurvenauflösung erhalten, gerade Strecken erhalten keine künstlichen
+   Zwischenpunkte. Es gibt keine einstellbare Mindestanzahl; ältere
+   `segments`-Anfragefelder werden ignoriert. Die Antwort enthält unter `segments`
+   weiterhin die tatsächlich berechnete Anzahl korrigierter Kontursegmente.
    Positionen innerhalb von 1e-7 mm auf dem längeren Abschnitt werden zusammengeführt.
    Eckkoordinaten werden exakt übernommen. Maximal 5999 gemeinsame
    Segmente; bei Überschreitung Geometrie vereinfachen. Diese konservative Zuordnung
@@ -306,6 +358,36 @@ Ziehens konstant, damit eine außerhalb liegende Kontur keine Sprünge durch
 automatische Neuskalierung auslöst. Pointer Capture beendet die Geste auch
 außerhalb der Ansicht; Pfeiltasten bieten 1-mm-, mit Umschalt 10-mm-Schritte.
 
+Manuelle Ein-/Ausfahrtspunkte werden in derselben Canvas-Ansicht ausgewählt.
+`cam.js` verwaltet Auswahlphase, XY-/UV-/Parallelauswahl und Fadenkreuz.
+Die beiden Setzen-Schaltflächen aktivieren bei Bedarf `access` und deaktivieren
+`auto_access`. Sichtbare Koordinatenfelder gibt es nicht mehr; acht verborgene
+Formularfelder halten die numerischen `entry_x/y/u/v`- und `exit_x/y/u/v`-Werte
+für die unveränderte Planungs-API. Unvollständige Auswahl verhindert sowohl die
+Live-Anfrage als auch manuelles Berechnen; einzelne bereits gesetzte Punkte
+werden trotzdem als Entwurf angezeigt.
+
+`workspace.js` stellt die Vorwärts- und Rückprojektion für beide Ansichtsarten
+bereit. Im räumlichen Modell wird auf die explizit gewählte Blockstirnebene
+`z0` oder `z1` zurückprojiziert; die Projektion `[x + 0,65z, -y + 0,25z]`
+wird bei festem z invertiert. Die aktive Raum-/Blockebene ist hervorgehoben.
+Parallelauswahl verwendet dieselbe Position auf beiden Seiten, standardmäßig
+die XY-Ebene; im UV-Seitenschnitt die UV-Ebene. Bei einer einzelnen Seite folgt
+der Seitenschnitt der Auswahl und umgekehrt. Nah an Raum- oder Blockkanten
+(vier interne Canvaspixel) rasten Klickpunkte auf die exakte Kante ein.
+Außerhalb des Maschinenraums oder auf der aufliegenden Blockunterkante wird
+kein Punkt übernommen. Innenpunkte sind für manuelle Einfädelentwürfe weiterhin
+zulässig; die Serverprüfung entscheidet über Export und Wiedergabe.
+
+Während der Auswahl haben Punktklicks und Pfeiltasten Vorrang vor Profilziehen
+und Profilverschiebung. Enter/Leertaste setzt das Fadenkreuz, Escape oder
+„Abbrechen“ übernimmt keinen Vorschaupunkt. Wurde erst durch das Werkzeug vom
+Automatikmodus in den manuellen Modus gewechselt, stellt Abbrechen den vorherigen
+Modus wieder her. Übernommene Punkte invalidieren alte Ergebnisse über denselben
+Revisionsschutz wie andere Auftragsänderungen. Der Demoauftrag löscht die
+verborgenen Punkte ausdrücklich, da der Wert eines Hidden-Inputs auch dessen
+Resetwert verändert. Die Modellansicht speichert keine Punkte im Browserspeicher.
+
 Nach 250 ms Eingabepause ruft `cam.js` automatisch dieselbe Planungs-API wie der
 Berechnungsknopf auf. Blocküberschreitungen werden sofort rot dargestellt;
 während der Serverprüfung bleibt die Platzierung ungeprüft. Erfolg zeigt grünes
@@ -314,10 +396,16 @@ Pflichtangaben zählen nicht als erfolgreiche Prüfung. Änderungen brechen lauf
 Live-Anfragen ab; zusätzlich verhindert der Revisionszähler die Übernahme alter
 Antworten, auch wenn ein Request nicht mehr abgebrochen werden kann.
 
-Dateiauswahl neben der Ansicht und Drag-and-drop nutzen dieselbe Import-API wie
-die Dateifelder. Gültige Blockhöhe und Skalierung erlauben die Zentrierung der
-gesamten Dateiausdehnung in X/U und Y/V. Eine separate UV-Datei erfordert das
-Abwählen der XY-Profilübernahme.
+Dateiauswahl neben der Ansicht und Drag-and-drop auf `#workspace-dropzone`
+einschließlich Canvas nutzen dieselbe Importfunktion und Import-API. Datei-Dragover
+markiert den Bereich und erlaubt Kopieren; Verlassen oder Drop entfernt die
+Markierung. Drops mit mehr oder weniger als einer Datei werden abgewiesen.
+Dokumentweite Dateidrops werden abgefangen, damit der Browser keine lokale Datei
+anstelle der Anwendung öffnet. Gültige Blockhöhe und Skalierung erlauben die
+Zentrierung der gesamten Dateiausdehnung in X/U und Y/V. Der Zentrierknopf ist ein
+SVG-Symbol mit `aria-label` und Tooltip. Eine separate UV-Datei erfordert das
+Abwählen der XY-Profilübernahme. Die Layoutkennungen der Profilkarten bleiben
+erhalten; gespeicherte Anordnungen benötigen keine Migration.
 
 Nach Berechnung zeichnet `workspace.js` die tatsächlichen `sections` an den
 Blockstirnflächen, die Achsbahnen aus `path` dünn an den Drahtführungen und

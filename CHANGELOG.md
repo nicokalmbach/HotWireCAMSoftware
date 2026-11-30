@@ -7,6 +7,51 @@ keinen Versionswechsel.
 
 ## Unveröffentlicht
 
+### 0.2.7
+
+- Dateiimport ausschließlich bei „Arbeitsraum & Drahtweg“ gebündelt: ein
+  Dateiauswahldialog mit XY-/UV-Ziel, dort auch Profilübernahme und gemeinsamer
+  Faktor für einheitenlose DXF. Die Profilkarten enthalten nur noch Profilwerte
+  und Konturauswahl; bestehende Layoutkennungen bleiben erhalten.
+- Drag & Drop auf den gesamten umrandeten Importbereich einschließlich Canvas
+  mit Hervorhebung ergänzt. Genau eine Datei je Drop; Dateidrops außerhalb
+  öffnen keine lokale Datei anstelle der Anwendung.
+- „Profil im Block zentrieren“ als Symbol mit Tooltip und Screenreader-Name.
+- Manuelle Ein-/Ausfahrt direkt per Klick im Modell bestimmen, auf XY/UV
+  einzeln oder parallel. Aktive Stirnebene, Fadenkreuz und geplante Drahtlage
+  sichtbar; sichtbare Koordinatenfelder durch interne Werte ersetzt.
+  Kantenrasten, Tastaturauswahl und Abbruch ergänzt. Unvollständige Punkte
+  verhindern die Planung; Unterseite und Raumgrenzen werden bereits bei Auswahl geprüft.
+- Mindestsegmentzahl entfernt. Ecken und Kurvenstützpunkte beider Profile
+  bestimmen die gemeinsame Segmentierung automatisch, auch nach Abbrandkorrektur.
+  Gerade Abschnitte erhalten keine künstlichen Zwischenpunkte; ältere
+  `segments`-Anfragefelder werden ignoriert. Importtoleranz und Punktlimit bleiben bestehen.
+- Version und betroffene Dokumentation auf 0.2.7 aktualisiert.
+- Prüfung: 60/62 Python-Tests erfolgreich, darunter zwei neue Segmentierungsprüfungen;
+  die vorab bestätigten Fehler `test_partial_contour_start_end` und
+  `test_crossed_wire_surface` bleiben offen. Erweiterter Chrome-Test außerhalb
+  der Sandbox bestanden, einschließlich manueller Modellklicks, XY-/UV- und
+  Parallelauswahl, Seitenschnitt, Kanten-/Punktprüfung, Tastatur, Abbruch und
+  Übernahme in den berechneten Weg. Keine Hardware- oder LXC-Prüfung.
+
+### 0.2.6
+
+- „Layout bearbeiten“ in der Seitennavigation ergänzt: zehn Bedienfelder einzeln
+  per Maus/Touch ziehen, mit Schaltflächen oder Tastatur umsortieren und auf volle
+  oder halbe Breite setzen. Auf schmalen Bildschirmen einspaltige Darstellung.
+- Reihenfolge und Breiten nach „Speichern“ im jeweiligen Browser behalten;
+  Abbrechen und wiederherstellbares Standardlayout ergänzt. Beschädigte oder
+  gesperrte Browserspeicher verhindern die Bedienung nicht; neue Felder werden
+  ergänzt. Keine Speicherung von Aufträgen oder zentrale Benutzerverwaltung.
+- Verschachtelte Einstellungsgruppen in eigenständige Karten im selben Formular
+  aufgeteilt. Eingaben, Profile und berechneter Export bleiben beim Umordnen
+  erhalten; die Navigation berücksichtigt die geänderte Reihenfolge.
+- Version und betroffene Dokumentation auf 0.2.6 aktualisiert.
+- Prüfung: erweiterter Chrome-Test außerhalb der Sandbox bestanden, einschließlich
+  Speichern/Neuladen, Abbrechen, Rücksetzen, Pointer/Tastatur, mobiler Darstellung
+  und Speicherfehlern sowie bestehendem CAM-Ablauf mit umgeordneten Feldern.
+  Python: 58/60 erfolgreich; die zwei bekannten Geometriefehler bleiben offen.
+
 ### 0.2.5
 
 - Künftige Roadmap-Ziele ab 0.3.0 an den vorhandenen Vierachs-CAM-Stand

@@ -11,13 +11,14 @@ function activateSection(active) {
     }
 }
 function updateNavigation() {
-    let active = navigation[0].section;
-    for (const {section} of navigation) {
+    const ordered = [...navigation].sort((a, b) => a.section.getBoundingClientRect().top - b.section.getBoundingClientRect().top);
+    let active = ordered[0].section;
+    for (const {section} of ordered) {
         if (section.getBoundingClientRect().top <= 120) active = section;
     }
-    // Auch der kurze Exportbereich muss am Seitenende aktiv werden können.
+    // Am Seitenende den räumlich letzten Navigationsbereich aktivieren.
     if (window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) {
-        active = navigation.at(-1).section;
+        active = ordered.at(-1).section;
     }
     activateSection(active);
 }
@@ -27,6 +28,7 @@ for (const {link, section} of navigation) {
 window.addEventListener('scroll', updateNavigation, {passive: true});
 window.addEventListener('resize', updateNavigation);
 window.addEventListener('load', updateNavigation);
+document.addEventListener('workspace-layout-change', updateNavigation);
 window.addEventListener('hashchange', () => {
     const target = navigation.find(({link}) => link.hash === window.location.hash);
     if (target) activateSection(target.section);
@@ -44,6 +46,12 @@ const play = document.querySelector('#play');
 const profiles = {xy: null, uv: null};
 const filenames = {xy: '', uv: ''};
 const sameProfile = document.querySelector('#same-profile');
+const importSide = document.querySelector('#insert-side');
+const profileFile = document.querySelector('#profile-file');
+const dropzone = document.querySelector('#workspace-dropzone');
+const accessSide = document.querySelector('#access-side');
+const accessPickHelp = document.querySelector('#access-pick-help');
+let accessPick = null;
 let separateUVContour = '0';
 const generations = {xy: 0, uv: 0};
 let result = null, revision = 0, playing = false, lastFrame = null, animationFrame = null;
@@ -57,7 +65,8 @@ function planningData() {
     for (const input of form.elements) {
         if (!input.name || input.disabled) continue;
         if (input.name.startsWith('machine_zero_') && input.value === '') continue;
-        data[input.name] = input.type === 'checkbox' ? input.checked : input.type === 'number' ? (input.value === '' ? null : Number(input.value)) : input.value;
+        const numeric = input.type === 'number' || /^(entry|exit)_[xyuv]$/.test(input.name);
+        data[input.name] = input.type === 'checkbox' ? input.checked : numeric ? (input.value === '' ? null : Number(input.value)) : input.value;
     }
     if (sameProfile.checked) data.uv_contour = form.elements.xy_contour.value;
     return data;
@@ -79,6 +88,10 @@ function showResult(dataResult) {
 function scheduleLivePlan() {
     clearTimeout(liveTimer);
     if (!planningData()) return;
+    const missingAccess = manualAccessError();
+    if (missingAccess) {
+        placementState = 'idle'; placementMessage = missingAccess; draw(); return;
+    }
     placementState = 'pending'; placementMessage = 'Geometrieprüfung läuft …';
     draw();
     liveTimer = setTimeout(async () => {
@@ -147,8 +160,8 @@ function renderProfile(name, data, filename) {
 }
 function updateSharedProfile() {
     const shared = sameProfile.checked;
-    document.querySelector('#file-uv').disabled = shared;
-    document.querySelector('#unit-uv').disabled = shared;
+    importSide.querySelector('option[value="uv"]').disabled = shared;
+    if (shared && importSide.value === 'uv') importSide.value = 'xy';
     renderProfile('uv', shared ? profiles.xy : profiles.uv,
         shared ? (profiles.xy ? `${filenames.xy} (von XY übernommen)` : 'Zuerst das XY-Profil laden.')
             : (filenames.uv || 'Noch keine Datei geladen.'));
@@ -215,7 +228,7 @@ async function loadProfile(name, file) {
         if (!file) return;
         const payload = new FormData();
         payload.append('file', file);
-        payload.append('unit_scale', document.querySelector(`#unit-${name}`).value);
+        payload.append('unit_scale', document.querySelector('#import-unit').value);
         try {
             const data = await responseJSON(await fetch('/api/import', {method: 'POST', body: payload}));
             if (generation !== generations[name]) return;
@@ -230,25 +243,38 @@ async function loadProfile(name, file) {
             statusText.textContent = error.message;
         }
 }
-for (const name of ['xy', 'uv']) {
-    document.querySelector(`#file-${name}`).addEventListener('change', event => loadProfile(name,event.target.files[0]));
-}
+profileFile.addEventListener('change', () => {
+    if (profileFile.files[0]) loadProfile(importSide.value, profileFile.files[0]);
+});
 document.querySelector('#insert-profile').addEventListener('click', () => {
-    const name=document.querySelector('#insert-side').value;
+    const name=importSide.value;
     if(name==='uv' && sameProfile.checked) {
         statusText.textContent='Für eine eigene UV-Datei zuerst „Dieses Profil für beide Seiten verwenden“ abwählen.';return;
     }
-    const input=document.querySelector(`#file-${name}`);
-    input.value=''; input.click();
+    profileFile.value=''; profileFile.click();
 });
-document.querySelector('#center-profile').addEventListener('click', () => centerProfile(document.querySelector('#insert-side').value));
-canvas.addEventListener('dragover', event => {event.preventDefault();canvas.classList.add('drag-over');});
-canvas.addEventListener('dragleave', () => canvas.classList.remove('drag-over'));
-canvas.addEventListener('drop', event => {
-    event.preventDefault();canvas.classList.remove('drag-over');
+document.querySelector('#center-profile').addEventListener('click', () => centerProfile(importSide.value));
+function isFileDrag(event) {
+    return Array.from(event.dataTransfer?.types || []).includes('Files');
+}
+dropzone.addEventListener('dragover', event => {
+    if (!isFileDrag(event)) return;
+    event.preventDefault(); event.dataTransfer.dropEffect='copy';
+    dropzone.classList.add('drag-over');
+});
+dropzone.addEventListener('dragleave', event => {
+    if (!dropzone.contains(event.relatedTarget)) dropzone.classList.remove('drag-over');
+});
+dropzone.addEventListener('drop', event => {
+    event.preventDefault(); dropzone.classList.remove('drag-over');
     const files=event.dataTransfer.files;
-    if(files.length!==1) {statusText.textContent='Bitte genau eine SVG- oder DXF-Datei auf die Ansicht ziehen.';return;}
-    loadProfile(document.querySelector('#insert-side').value,files[0]);
+    if(files.length!==1) {statusText.textContent='Bitte genau eine SVG- oder DXF-Datei in den Importbereich ziehen.';return;}
+    loadProfile(importSide.value,files[0]);
+});
+// Dateidrops außerhalb des Importbereichs dürfen die Anwendung nicht verlassen.
+for (const type of ['dragover', 'drop']) document.addEventListener(type, event => {
+    if (isFileDrag(event)) event.preventDefault();
+    if (type === 'drop') dropzone.classList.remove('drag-over');
 });
 function updateBlockDistances() {
     const values = ['width','height','span','block_width','block_height','block_span'].map(key => Number(form.elements[key].value));
@@ -259,7 +285,7 @@ function updateBlockDistances() {
         : 'Gültige Maschinen- und Blockmaße eingeben. Der Block muss vollständig in den Arbeitsraum passen.';
 }
 form.addEventListener('input', event => {
-    if(event.target.closest('#vorschau')) return;
+    if(event.target.closest('#vorschau, .layout-controls')) return;
     const match = event.target.name?.match(/^(xy|uv)_(x|y|scale)$/);
     if (match) coupleCenters(match[1]);
     updateBlockDistances(); invalidate();
@@ -269,12 +295,96 @@ function updateAccess() {
     form.elements.auto_access.disabled = form.elements.mode.value === 'inner';
     document.querySelectorAll('#access-fields input').forEach(input => {
         input.disabled = !form.elements.access.checked;
-        input.required = form.elements.access.checked;
     });
+    if (!form.elements.access.checked) accessPick = null;
     document.querySelector('#s-max').required = form.elements.controller_confirmed.checked;
 }
+function accessPoint(phase, side) {
+    const axes = side === 'xy' ? ['x','y'] : ['u','v'];
+    const values = axes.map(axis => form.elements[phase+'_'+axis].value);
+    return values.every(value => value !== '' && Number.isFinite(Number(value))) ? values.map(Number) : null;
+}
+function manualAccessError() {
+    if (!form.elements.access.checked) return '';
+    const missing = [];
+    for (const [phase, title] of [['entry','Einfahrt'],['exit','Ausfahrt']]) {
+        for (const side of ['xy','uv']) if (!accessPoint(phase, side)) missing.push(`${title} ${side.toUpperCase()}`);
+    }
+    return missing.length ? `Bitte im Modell setzen: ${missing.join(', ')}.` : '';
+}
+function accessPlane() {
+    const view = document.querySelector('#view').value;
+    return accessSide.value === 'uv' || (accessSide.value === 'both' && view === 'uv') ? 'uv' : 'xy';
+}
+function updateAccessPlacement() {
+    const ready = Boolean(canvas.workspaceTransform?.block);
+    if (!ready) accessPick = null;
+    for (const phase of ['entry','exit']) {
+        const button = document.querySelector('#pick-'+phase);
+        button.disabled = !ready;
+        button.setAttribute('aria-pressed', String(accessPick?.phase === phase));
+    }
+    document.querySelector('#cancel-access-pick').hidden = !accessPick;
+    canvas.classList.toggle('picking-access', Boolean(accessPick));
+    const help = !ready ? 'Gültige Maschinen- und Blockmaße eingeben, um Drahtpunkte im Modell zu setzen.'
+        : accessPick ? `${accessPick.phase === 'entry' ? 'Einfahrt' : 'Ausfahrt'}: auf der markierten ${accessPlane().toUpperCase()}-Ebene klicken${accessSide.value === 'both' ? ' – beide Drahtenden werden parallel gesetzt' : ''}. Pfeiltasten bewegen das Fadenkreuz, Enter setzt den Punkt, Escape bricht ab.`
+        : 'Einfahrt oder Ausfahrt wählen und den Punkt direkt im Modell anklicken.';
+    if (accessPickHelp.textContent !== help) accessPickHelp.textContent = help;
+    const summary = form.elements.access.checked
+        ? [['entry','Einfahrt'],['exit','Ausfahrt']].map(([phase,title]) => `${title}: ${['xy','uv'].map(side => `${side.toUpperCase()} ${accessPoint(phase,side) ? 'gesetzt' : 'offen'}`).join(' · ')}`).join(' | ') : '';
+    const summaryElement = document.querySelector('#access-point-summary');
+    if (summaryElement.textContent !== summary) summaryElement.textContent = summary;
+}
+function beginAccessPlacement(phase) {
+    if (!canvas.workspaceTransform?.block) return;
+    const previousMode = accessPick?.previousMode || (!form.elements.access.checked
+        ? {auto:form.elements.auto_access.checked} : null);
+    const enableManual = !form.elements.access.checked;
+    accessPick = {phase, point:null, previousMode};
+    form.elements.access.checked = true; form.elements.auto_access.checked = false;
+    updateAccess(); stopPlayback();
+    if (enableManual) invalidate(); else draw();
+    canvas.scrollIntoView({block:'nearest'}); canvas.focus({preventScroll:true});
+}
+function cancelAccessPlacement() {
+    const previousMode = accessPick?.previousMode;
+    accessPick = null;
+    if (previousMode) {
+        form.elements.access.checked = false; form.elements.auto_access.checked = previousMode.auto;
+        updateAccess(); invalidate();
+    } else draw();
+}
+function placeAccessPoint(point) {
+    if (!accessPick || !point) return;
+    const {room, block} = canvas.workspaceTransform;
+    const [x,y] = point;
+    if (!point.every(Number.isFinite) || x < -room.width/2 || x > room.width/2 || y < 0 || y > room.height) {
+        statusText.textContent = 'Bitte einen Punkt innerhalb der markierten Maschinenraumebene wählen.'; return;
+    }
+    if (Math.abs(x) <= block.width/2+1e-7 && y <= 1e-7) {
+        statusText.textContent = 'Die aufliegende Unterseite ist gesperrt. Zugang seitlich oder oben wählen.'; return;
+    }
+    const phase = accessPick.phase;
+    for (const side of accessSide.value === 'both' ? ['xy','uv'] : [accessSide.value]) {
+        const axes = side === 'xy' ? ['x','y'] : ['u','v'];
+        axes.forEach((axis,i) => {form.elements[phase+'_'+axis].value = point[i];});
+    }
+    accessPick = null; invalidate();
+    statusText.textContent = manualAccessError() || 'Drahtpunkt gesetzt. Ein-/Ausfahrt und Achswege werden geprüft.';
+}
+for (const phase of ['entry','exit']) document.querySelector('#pick-'+phase).addEventListener('click', () => beginAccessPlacement(phase));
+document.querySelector('#cancel-access-pick').addEventListener('click', cancelAccessPlacement);
+accessSide.addEventListener('change', () => {
+    const view = document.querySelector('#view');
+    if (view.value !== 'wire' && accessSide.value !== 'both') view.value = accessSide.value;
+    if (accessPick) accessPick.point = null;
+    draw();
+});
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && accessPick) {event.preventDefault(); cancelAccessPlacement();}
+});
 form.addEventListener('change', event => {
-    if(event.target.closest('#vorschau')) return;
+    if(event.target.closest('#vorschau, .layout-controls')) return;
     if (event.target === form.elements.access && event.target.checked) form.elements.auto_access.checked = false;
     if (event.target === form.elements.auto_access && event.target.checked) form.elements.access.checked = false;
     updateAccess(); invalidate();
@@ -284,6 +394,8 @@ form.addEventListener('submit', async event => {
     clearTimeout(liveTimer);
     const uvProfile = sameProfile.checked ? profiles.xy : profiles.uv;
     if (!profiles.xy || !uvProfile) {statusText.textContent = sameProfile.checked ? 'Bitte ein gültiges XY-Profil laden.' : 'Bitte zwei gültige Profildateien laden.'; return;}
+    const missingAccess = manualAccessError();
+    if (missingAccess) {statusText.textContent = missingAccess; return;}
     const current = revision;
     const data = planningData();
     const calculate = document.querySelector('#calculate');
@@ -324,7 +436,7 @@ function draw() {
     const access={};
     if(form.elements.access.checked) for(const phase of ['entry','exit']) {
         const values=['x','y','u','v'].map(axis=>read(phase+'_'+axis));
-        if(values.every(Number.isFinite)) access[phase]=values;
+        access[phase]=values;
     }
     const step=Number(progress.value);
     const playback=result ? programPosition(result,step) : null;
@@ -332,7 +444,9 @@ function draw() {
         view:document.querySelector('#view').value,
         showNominal:document.querySelector('#show-nominal').checked,
         access,accessEnabled:form.elements.access.checked,
+        accessPick:accessPick ? {...accessPick, side:accessSide.value, plane:accessPlane()} : null,
         placementState, fixedTransform:dragging?.transform});
+    updateAccessPlacement();
     const outside=block && visibleProfiles.some(p=>p.contours.some(c=>c.some(([x,y])=>x < -bw/2 || x > bw/2 || y < 0 || y > bh)));
     const summary=!room ? 'Maschinenmaße eingeben.' : !block ? 'Arbeitsraum sichtbar. Gültige Blockmaße eingeben.'
         : `Block ${bw} × ${bh} × ${bs} mm. Abstand links/rechts zu den Achsebenen jeweils ${block.z0} mm; X/U je Seite ${(width-bw)/2} mm; oben ${height-bh} mm. ${visibleProfiles.length} Profilseite(n) eingefügt. ${outside?'Achtung: Nennkontur liegt außerhalb des Blocks. ':''}${result?'Geprüfter Drahtweg mit Start und Ende sichtbar.':'Konturentwurf, noch kein geprüfter Drahtweg.'}`;
@@ -366,7 +480,19 @@ function canvasPoint(event) {
     const rect = canvas.getBoundingClientRect();
     return [(event.clientX-rect.left)*canvas.width/rect.width, (event.clientY-rect.top)*canvas.height/rect.height];
 }
+function accessCanvasPoint(event) {
+    const transform = canvas.workspaceTransform, {block,room} = transform;
+    const z = accessPlane() === 'xy' ? block.z0 : block.z1;
+    const point = transform.unproject(...canvasPoint(event), z).map(v => Number(v.toFixed(4)));
+    // Kanten trotz Pixelrundung exakt treffen, insbesondere die gesperrte Auflage.
+    const edges = [[-room.width/2,-block.width/2,block.width/2,room.width/2], [0,block.height,room.height]];
+    return point.map((value,i) => {
+        const nearest = edges[i].reduce((a,b) => Math.abs(a-value) < Math.abs(b-value) ? a : b);
+        return Math.abs(nearest-value)*transform.scale <= 4 ? nearest : value;
+    });
+}
 canvas.addEventListener('pointerdown', event => {
+    if (accessPick) {canvas.focus({preventScroll:true}); return;}
     if (event.button !== 0 || document.querySelector('#view').value === 'wire') return;
     const name = document.querySelector('#view').value, size = profileSize(name);
     const transform = canvas.workspaceTransform;
@@ -381,6 +507,10 @@ canvas.addEventListener('pointerdown', event => {
     canvas.setPointerCapture(event.pointerId); canvas.classList.add('moving'); event.preventDefault();
 });
 canvas.addEventListener('pointermove', event => {
+    if (accessPick && canvas.workspaceTransform?.block) {
+        accessPick.point = accessCanvasPoint(event);
+        draw(); return;
+    }
     if (!dragging || event.pointerId !== dragging.id) return;
     const [x,y] = canvasPoint(event), d = dragging;
     form.elements[d.name+'_x'].value = (d.left+(x-d.start[0])/d.transform.scale).toFixed(4);
@@ -396,8 +526,26 @@ function finishDrag(event) {
 canvas.addEventListener('pointerup', finishDrag);
 canvas.addEventListener('pointercancel', finishDrag);
 canvas.addEventListener('lostpointercapture', finishDrag);
+canvas.addEventListener('pointerleave', () => {if (accessPick) {accessPick.point = null; draw();}});
+canvas.addEventListener('click', event => {
+    if (!accessPick || event.button !== 0 || !canvas.workspaceTransform?.block) return;
+    placeAccessPoint(accessCanvasPoint(event));
+});
 canvas.addEventListener('keydown', event => {
     const directions = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]};
+    if (accessPick) {
+        const {room, block} = canvas.workspaceTransform;
+        if (directions[event.key]) {
+            event.preventDefault();
+            const point = accessPick.point || [0, block.height/2];
+            accessPick.point = point.map((v,i) => Math.max(i ? 0 : -room.width/2,
+                Math.min(i ? room.height : room.width/2, v+directions[event.key][i]*(event.shiftKey ? 10 : 1))));
+            draw();
+        } else if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault(); placeAccessPoint(accessPick.point || [0, block.height/2]);
+        }
+        return;
+    }
     const direction = directions[event.key], name = document.querySelector('#view').value;
     if (!direction || name === 'wire' || !profileSize(name)) return;
     event.preventDefault();
@@ -405,7 +553,12 @@ canvas.addEventListener('keydown', event => {
     coupleCenters(name); invalidate();
 });
 progress.addEventListener('input', () => {lastFrame=null;draw();});
-document.querySelector('#view').addEventListener('change', draw);
+document.querySelector('#view').addEventListener('change', () => {
+    const view = document.querySelector('#view').value;
+    if (view !== 'wire' && accessSide.value !== 'both') accessSide.value = view;
+    if (accessPick) accessPick.point = null;
+    draw();
+});
 document.querySelector('#show-nominal').addEventListener('change', draw);
 play.addEventListener('click', () => {
     if (playing) {stopPlayback();return;}
@@ -434,10 +587,13 @@ download.addEventListener('click', () => {
     setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 document.querySelector('#demo').addEventListener('click', () => {
+    accessPick = null;
+    document.querySelectorAll('#access-fields input').forEach(input => {input.value = '';});
     invalidate(); form.reset();
+    profileFile.value='';
     separateUVContour = '0';
     for(const name of ['xy','uv']) {
-        generations[name]++; document.querySelector(`#file-${name}`).value='';
+        generations[name]++;
         const size = name==='xy' ? 100 : 60;
         setProfile(name, {contours:[[[0,0],[size,0],[size,70],[0,70],[0,0]], [[20,20],[30,20],[30,30],[20,30],[20,20]]], notes:['Demogeometrie in mm; keine Maschinenvorgaben.']}, 'Demo: Rechteck mit Innenkontur');
     }

@@ -17,18 +17,28 @@ async function waitFor(check) {
     for(let i=0;i<150;i++) { if(check()) return; await sleep(40); }
     throw new Error('Zeitüberschreitung');
 }
+/* LAYOUT_CHECKS */
+/* ACCESS_CHECKS */
 document.querySelector('iframe').onload = async function() {
+    this.onload = null;
+    try { await checkLayout(this); }
+    catch(error) { output.textContent='FAIL: Layout: '+error.message; return; }
     const d=this.contentDocument, w=this.contentWindow;
     const failures=[]; w.addEventListener('error',e=>failures.push(e.message));
     try {
         const form=d.querySelector('#job-form');
-        let lastPlan;
+        let lastPlan, lastImport;
         const captureFetch=w.fetch.bind(w);
         w.fetch=async(url,options)=>{
             const response=await captureFetch(url,options);
             if(url==='/api/plan' && response.ok) lastPlan=await response.clone().json();
+            if(url==='/api/import') lastImport=options.body;
             return response;
         };
+        if(d.querySelectorAll('input[type="file"]').length!==1 || !d.querySelector('#vorschau #profile-file') || d.querySelector('.import-panel input[type="file"]')) throw new Error('Dateiimport ist doppelt oder nicht in der Vorschau');
+        if(form.elements.segments) throw new Error('Manuelle Mindestsegmentzahl vorhanden');
+        const center=d.querySelector('#center-profile');
+        if(!center.querySelector('svg') || !center.getAttribute('aria-label') || !center.title) throw new Error('Zentriersymbol oder Beschriftung fehlt');
         const diagram=d.querySelector('.machine-diagram');
         for(const name of ['width','height','span']) {
             const input=form.elements[name];
@@ -55,8 +65,15 @@ document.querySelector('iframe').onload = async function() {
         change('block_span',400);
         const drop=new w.DataTransfer();
         drop.items.add(new w.File(['<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="70mm" viewBox="0 0 100 70"><rect width="100" height="70"/></svg>'],'direkt.svg',{type:'image/svg+xml'}));
-        canvas.dispatchEvent(new w.DragEvent('drop',{bubbles:true,dataTransfer:drop}));
+        const zone=d.querySelector('#workspace-dropzone'), dropHelp=d.querySelector('#drop-help');
+        const over=new w.DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:drop});
+        dropHelp.dispatchEvent(over);
+        if(!over.defaultPrevented || !zone.classList.contains('drag-over')) throw new Error('Importbereich nimmt Drag & Drop nicht an');
+        d.querySelector('#import-unit').value=2;
+        dropHelp.dispatchEvent(new w.DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:drop}));
         await waitFor(()=>d.querySelector('#info-xy').textContent.includes('Kontur(en)'));
+        if(lastImport.get('unit_scale')!=='2' || zone.classList.contains('drag-over')) throw new Error('Importoption oder Drop-Markierung falsch');
+        d.querySelector('#import-unit').value=1;
         if(Math.abs(Number(form.elements.xy_x.value)+50)>1e-3 || Math.abs(Number(form.elements.xy_y.value)-65)>1e-3) throw new Error('Import nicht im Block zentriert: '+form.elements.xy_x.value+' / '+form.elements.xy_y.value);
         if(!d.querySelector('#workspace-summary').textContent.includes('1 Profilseite(n)') || !d.querySelector('#play').disabled) throw new Error('Direktimport nicht als Entwurf sichtbar');
         const profileImage=canvas.toDataURL(); change('xy_x',-40);
@@ -65,6 +82,17 @@ document.querySelector('iframe').onload = async function() {
         if(!d.querySelector('#workspace-summary').textContent.includes('außerhalb')) throw new Error('Kontur außerhalb des Blocks nicht markiert');
         d.querySelector('#center-profile').click();
         if(Math.abs(Number(form.elements.xy_x.value)+50)>1e-3) throw new Error('Zentrieren in Arbeitsraumansicht fehlt');
+        d.querySelector('#insert-side').value='uv';
+        canvas.dispatchEvent(new w.DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:drop}));
+        await waitFor(()=>d.querySelector('#info-uv').textContent.includes('direkt.svg'));
+        if(!d.querySelector('#workspace-summary').textContent.includes('2 Profilseite(n)')) throw new Error('Drop auf UV-Ziel fehlt');
+        const multiple=new w.DataTransfer();
+        multiple.items.add(drop.files[0]); multiple.items.add(drop.files[0]);
+        zone.dispatchEvent(new w.DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:multiple}));
+        if(!d.querySelector('#status').textContent.includes('genau eine') || !d.querySelector('#info-uv').textContent.includes('direkt.svg')) throw new Error('Mehrfachdrop nicht abgefangen');
+        const outside=new w.DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:drop});
+        d.body.dispatchEvent(outside);
+        if(!outside.defaultPrevented) throw new Error('Dateidrop außerhalb verlässt Anwendung');
         this.style.width='360px';
         await sleep(60);
         if(d.documentElement.scrollWidth>d.documentElement.clientWidth) throw new Error('Seitenüberlauf bei mobiler Maßeingabe');
@@ -161,9 +189,10 @@ document.querySelector('iframe').onload = async function() {
         form.requestSubmit();
         await waitFor(()=>!d.querySelector('#play').disabled);
         if(!d.querySelector('#download').disabled) throw new Error('Export ohne Steuerungsprofil');
-        d.querySelector('#progress').value=10;
+        const cursor=Math.min(3,Number(d.querySelector('#progress').max));
+        d.querySelector('#progress').value=cursor;
         d.querySelector('#progress').dispatchEvent(new w.Event('input'));
-        if(!d.querySelector('#step-label').textContent.includes('10 /')) throw new Error('Schieberegler');
+        if(!d.querySelector('#step-label').textContent.includes(cursor+' /')) throw new Error('Schieberegler');
         for(const view of ['xy','uv','wire']) {
             d.querySelector('#view').value=view;
             d.querySelector('#view').dispatchEvent(new w.Event('change'));
@@ -173,6 +202,15 @@ document.querySelector('iframe').onload = async function() {
         form.requestSubmit();
         await waitFor(()=>!d.querySelector('#download').disabled);
         if(!d.querySelector('#code').textContent.includes('M3 S600.00000')) throw new Error('Leistungszuordnung');
+        const beforeLayout=d.querySelector('#code').textContent, existingCanvas=d.querySelector('#preview');
+        d.querySelector('#edit-layout').click();
+        const layoutWidth=d.querySelector('[data-layout-id="cutting"] .layout-width');
+        layoutWidth.value='half';
+        layoutWidth.dispatchEvent(new w.Event('input',{bubbles:true}));
+        layoutWidth.dispatchEvent(new w.Event('change',{bubbles:true}));
+        d.querySelector('[data-layout-id="profile-uv"] .layout-earlier').click();
+        d.querySelector('#save-layout').click();
+        if(d.querySelector('#download').disabled || d.querySelector('#code').textContent!==beforeLayout || d.querySelector('#preview')!==existingCanvas) throw new Error('Layoutänderung verwirft geprüften Auftrag/Export');
         if(lastPlan.program.source!=='export' || lastPlan.program.moves.some(move=>move.command==='G1' && move.text!==lastPlan.gcode.split(String.fromCharCode(10))[move.line-1])) throw new Error('Simulation stammt nicht aus Exporttext');
         const code=d.querySelector('#code').textContent, beforeHeat=code.split('M3 S')[0];
         if(!beforeHeat.includes('G0 ') || beforeHeat.includes('G1 ') || !code.includes('; Start: X0.00000 Y0.00000 U0.00000 V0.00000')) throw new Error('G0-Anfahrt ab Maschinennullpunkt fehlt');
@@ -191,15 +229,16 @@ document.querySelector('iframe').onload = async function() {
         const shared=d.querySelector('#same-profile');
         shared.click();
         if(!d.querySelector('#download').disabled) throw new Error('Profilübernahme invalidiert Export nicht');
-        if(!d.querySelector('#file-uv').disabled || !form.elements.uv_contour.disabled) throw new Error('UV-Import bei Profilübernahme aktiv');
+        if(!d.querySelector('#insert-side option[value="uv"]').disabled || d.querySelector('#insert-side').value!=='xy' || !form.elements.uv_contour.disabled) throw new Error('UV-Import bei Profilübernahme aktiv');
         form.requestSubmit();
         await waitFor(()=>!d.querySelector('#download').disabled);
         if(JSON.stringify(planned.xy)!==JSON.stringify(planned.uv)) throw new Error('Profil nicht für beide Seiten übernommen');
         if(planned.width!==400 || planned.height!==300 || planned.span!==600) throw new Error('Skizzenmaße nicht an Planung übergeben');
         if(planned.block_width!==300 || planned.block_height!==200 || planned.block_span!==400) throw new Error('Blockmaße nicht übergeben');
         if(planned.xy_x!==-50 || planned.uv_x!==-50) throw new Error('Gemeinsame Profilzentren bei Übernahme fehlen');
+        if('segments' in planned) throw new Error('Manuelle Segmentvorgabe wird weiterhin gesendet');
         shared.click();
-        if(d.querySelector('#file-uv').disabled || !form.elements.uv_contour.selectedOptions[0].textContent.includes('60.00')) throw new Error('Rechtes Profil nicht wiederhergestellt');
+        if(d.querySelector('#insert-side option[value="uv"]').disabled || !form.elements.uv_contour.selectedOptions[0].textContent.includes('60.00')) throw new Error('Rechtes Profil nicht wiederhergestellt');
         form.elements.width.value=1;
         form.elements.width.dispatchEvent(new w.Event('input',{bubbles:true}));
         if(!d.querySelector('#download').disabled) throw new Error('Veralteter Export');
@@ -212,8 +251,9 @@ document.querySelector('iframe').onload = async function() {
             const svg='<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="70mm" viewBox="0 0 100 70"><rect width="100" height="70"/><circle cx="35" cy="35" r="10"/></svg>';
             const transfer=new w.DataTransfer();
             transfer.items.add(new w.File([svg],name+'.svg',{type:'image/svg+xml'}));
-            d.querySelector('#file-'+name).files=transfer.files;
-            d.querySelector('#file-'+name).dispatchEvent(new w.Event('change',{bubbles:true}));
+            d.querySelector('#insert-side').value=name;
+            d.querySelector('#profile-file').files=transfer.files;
+            d.querySelector('#profile-file').dispatchEvent(new w.Event('change',{bubbles:true}));
             await waitFor(()=>d.querySelector('#info-'+name).textContent.includes('Kontur(en)'));
             form.elements[name+'_contour'].value='1';
             form.elements[name+'_contour'].dispatchEvent(new w.Event('change',{bubbles:true}));
@@ -235,11 +275,14 @@ document.querySelector('iframe').onload = async function() {
         if(!d.querySelector('#play').disabled) throw new Error('Nicht ausführbarer Entwurf wird als G-Code simuliert');
         if(!d.querySelector('#download').disabled || !d.querySelector('#warnings').textContent.includes('Keine freie Kaltanfahrt')) throw new Error('Innerer Einfädelpunkt wird als G0-Zugang exportiert');
         if(!drawnLabels.some(text=>text.includes('Einfahrt')) || !drawnLabels.some(text=>text.includes('Ausfahrt'))) throw new Error('Ein-/Ausfahrt nicht markiert');
+        await checkAccessPlacement(this);
         if(failures.length) throw new Error(failures.join(';'));
-        output.textContent='PASS: 10-mm-Heizvorlauf vor Material, G-Code-Rückprüfung, kontinuierliche G1-Ein-/Ausfahrt nach F, Heizstatus aus M3/M5, Exportzeilen und Zwischenpositionen sowie bestehende Platzierungs-/Import-/Exportprüfungen';
+        output.textContent='PASS: Manuelle Ein-/Ausfahrt per Modellklick auf XY/UV oder parallel, Seitenschnitte, Tastatur, Abbruch, Punktprüfung und Planner-Übernahme; zentraler Import, automatische Segmentierung, Layout, Heizvorlauf und G-Code-Rückprüfung';
     } catch(error) { output.textContent='FAIL: '+error.message+' | '+d.querySelector('#status').textContent; }
 };
 </script></body></html>'''
+HARNESS = HARNESS.replace('/* LAYOUT_CHECKS */', pathlib.Path(__file__).with_name('layout_checks.js').read_text(encoding='utf-8'))
+HARNESS = HARNESS.replace('/* ACCESS_CHECKS */', pathlib.Path(__file__).with_name('access_checks.js').read_text(encoding='utf-8'))
 
 
 def main():

@@ -69,8 +69,8 @@ def corner_sections(points):
     return [points[start:end+1] for start,end in zip(indices, indices[1:])]
 
 
-def synchronize(a, b, count):
-    """Eckpaare in Laufrichtung koppeln und nur abschnittsweise interpolieren."""
+def synchronize(a, b):
+    """Eckpaare koppeln; die Stützpunkte beider Seiten bestimmen die Unterteilung."""
     lines = [LineString(a), LineString(b)]
     if min(line.length for line in lines) < 1e-6:
         raise CamError('Kontur ist zu kurz.')
@@ -83,12 +83,9 @@ def synchronize(a, b, count):
     result = [[list(a[0])], [list(b[0])]]
     for pair in zip(*parts):
         section_lines = [LineString(points) for points in pair]
-        # Die längere relative Teilstrecke bestimmt die gewünschte Auflösung.
-        steps = max(1, math.ceil(count*max(line.length/whole.length
-                                         for line,whole in zip(section_lines, lines))))
-        fractions = {i/steps for i in range(1, steps)}
-        # Alle Kurvenstützpunkte beider Seiten erhalten; auch bei kleinem segments-Wert
-        # darf aus einem Kreis kein grobes Vieleck werden.
+        fractions = set()
+        # Alle Kurvenstützpunkte beider Seiten erhalten. Gerade Abschnitte benötigen
+        # keine zusätzlichen Zwischenpunkte; die Importauflösung bleibt erhalten.
         for points, line in zip(pair, section_lines):
             distance = 0.
             for p, q in zip(points, points[1:-1]):
@@ -423,7 +420,6 @@ def plan(data):
     z1 = (span+block_span)/2
     machine_zero = [number(data, 'machine_zero_x', .000001, width/2, width/2), 0.,
                     number(data, 'machine_zero_u', .000001, width/2, width/2), 0.]
-    count = int(number(data, 'segments', 4, 2000, 200))
     feed = number(data, 'feed', .001, 1e6)
     power = number(data, 'power', 0, 100)
     radius = number(data, 'burn_radius', 0, 100)
@@ -445,18 +441,18 @@ def plan(data):
         raise CamError('Für Innenkonturen Ein-/Ausfahrt aktivieren und Einfädel- oder Zugangspunkt festlegen.')
     # 1. Vollständiges Nennprogramm auf der Originalkontur aufbauen.
     nominal_profiles = [section(p, s, e, c) for p,c,s,e,_ in profiles]
-    na, nb = synchronize(*nominal_profiles, count)
+    na, nb = synchronize(*nominal_profiles)
     nominal = path_blocks(na, nb, data)
     # 2. Erst danach Abbrand anwenden und die Bewegungsblöcke gemeinsam neu abtasten.
     compensated = [section(corrected(p,c,radius,mode), s,e,c) for p,c,s,e,_ in profiles]
-    ca, cb = synchronize(*compensated, count)
+    ca, cb = synchronize(*compensated)
     cut_sections = path_blocks(ca, cb, data)
     # Die gesamte ausgewählte Kontur prüfen, auch bei Teilschnitten.
     full_profiles = [section(p,s,s,True) if c else p for p,c,s,_,_ in profiles]
     full_corrected = [section(corrected(p,c,radius,mode),s,s,True) if c else corrected(p,c,radius,mode)
                       for p,c,s,_,_ in profiles]
-    full_a, full_b = synchronize(*full_profiles, count)
-    full_ca, full_cb = synchronize(*full_corrected, count)
+    full_a, full_b = synchronize(*full_profiles)
+    full_ca, full_cb = synchronize(*full_corrected)
     approach = None
     if auto_access:
         # Im Automatikmodus soll der komplette heiße Weg im Block bleiben.

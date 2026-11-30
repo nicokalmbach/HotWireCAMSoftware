@@ -43,9 +43,10 @@ function drawWorkspace(canvas, scene) {
     let scale=Math.min((canvas.width-210)/Math.max(1,Math.max(...xs)-minX),
                          (canvas.height-180)/Math.max(1,Math.max(...ys)-minY));
     if (scene.fixedTransform && !spatial) ({minX,minY,scale} = scene.fixedTransform);
-    if (!spatial) canvas.workspaceTransform = {minX,minY,scale,
-        unproject:(x,y)=>[(x-105)/scale+minX,-((y-65)/scale+minY)]};
     const project=(x,y,z)=>{const p=projection(x,y,z);return [105+(p[0]-minX)*scale,65+(p[1]-minY)*scale];};
+    canvas.workspaceTransform = {minX,minY,scale,room,block,project,
+        unproject:(x,y,z=0)=>[(x-105)/scale+minX-(spatial?z*.65:0),
+                              -((y-65)/scale+minY)+(spatial?z*.25:0)]};
     function stroke(points, color, dashed=false, lineWidth=1) {
         if (!points.length) return;
         ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=lineWidth;ctx.setLineDash(dashed?[5,5]:[]);
@@ -121,7 +122,29 @@ function drawWorkspace(canvas, scene) {
     if(!result && block) for(const phase of ['entry','exit']) {
         const p=access?.[phase]; if(!p) continue;
         for(const [name,offset,z] of [['xy',0,block.z0],['uv',2,block.z1]]) if(visible(name)) {
-            marker(project(p[offset],p[offset+1],z),`${phase==='entry'?'Einfahrt':'Ausfahrt'} ${name.toUpperCase()} · Entwurf`,phase==='entry'?'#79db98':'#dca2eb');
+            if (p.slice(offset,offset+2).every(Number.isFinite)) marker(project(p[offset],p[offset+1],z),`${phase==='entry'?'Einfahrt':'Ausfahrt'} ${name.toUpperCase()} · Entwurf`,phase==='entry'?'#79db98':'#dca2eb');
+        }
+        if (spatial && p.every(Number.isFinite)) stroke([project(p[0],p[1],block.z0),project(p[2],p[3],block.z1)],phase==='entry'?'#79db98':'#dca2eb',true,2);
+    }
+    const pick = scene.accessPick;
+    if (pick && block) {
+        const z = pick.plane === 'xy' ? block.z0 : block.z1;
+        stroke(roomBox.map(([x,y])=>project(x,y,z)),'#68c6ae',true,2);
+        stroke(box(block.width,block.height).map(([x,y])=>project(x,y,z)),'#68c6ae',false,3);
+        label(`${pick.phase==='entry'?'Einfahrt':'Ausfahrt'} wählen · ${pick.plane.toUpperCase()}-Ebene`,project(0,height,z),'#68c6ae');
+        if (pick.point) {
+            const [x,y] = pick.point, target = project(x,y,z);
+            const color = pick.phase === 'entry' ? '#79db98' : '#dca2eb';
+            stroke([[target[0]-10,target[1]],[target[0]+10,target[1]]],color,false,2);
+            stroke([[target[0],target[1]-10],[target[0],target[1]+10]],color,false,2);
+            marker(target,`${pick.phase==='entry'?'Einfahrt':'Ausfahrt'} · Vorschau`,color);
+            const otherSide = pick.plane === 'xy' ? 'uv' : 'xy';
+            const offset = otherSide === 'xy' ? 0 : 2;
+            const other = pick.side === 'both' ? [x,y] : access?.[pick.phase]?.slice(offset,offset+2);
+            if (spatial && other?.every(Number.isFinite)) {
+                const end = project(...other,otherSide === 'xy' ? block.z0 : block.z1);
+                stroke([target,end],color,true,2); marker(end,'',color);
+            }
         }
     }
     if(!result) {flushLabels();return;}

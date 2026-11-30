@@ -19,7 +19,7 @@ def job(**changes):
     data = dict(xy={'contours': [rectangle()]}, uv={'contours': [rectangle(60)]},
                 width=400, height=300, span=600, block_width=350, block_height=300, block_span=400,
                 xy_x=60, xy_y=60, uv_x=70, uv_y=60, feed=100, power=30,
-                burn_radius=.5, segments=40, mode='outer')
+                burn_radius=.5, mode='outer')
     data.update(changes)
     return data
 
@@ -49,14 +49,14 @@ class ImportTests(unittest.TestCase):
             for partial in (False, True):
                 with self.subTest(mode=mode, partial=partial):
                     result = plan(job(xy=xy, uv=circle(200, path=True),
-                        xy_x=-50, uv_x=-100, xy_y=100, uv_y=50, segments=4,
+                        xy_x=-50, uv_x=-100, xy_y=100, uv_y=50,
                         mode=mode, burn_radius=.5, controller_confirmed=True, s_max=1000,
                         xy_start=75 if partial else 0, xy_end=25 if partial else 100,
                         uv_start=75 if partial else 0, uv_end=25 if partial else 100,
                         **outside_access()))
                     self.assertIn('G1 ', result['gcode'])
                     self.assertGreater(result['segments'], 40)
-                    # Kreisform auch bei nur vier angeforderten Segmenten erhalten.
+                    # Kreisform ohne manuelle Segmentvorgabe erhalten.
                     section_points = result['sections'][1:-1]
                     radius_delta = {'center': 0, 'outer': .5, 'inner': -.5}[mode]
                     for p in section_points:
@@ -118,7 +118,7 @@ class ImportTests(unittest.TestCase):
         xy = import_profile('xy.svg', (root/'profil_xy.svg').read_bytes())
         uv = import_profile('uv.svg', (root/'profil_uv.svg').read_bytes())
         outer = plan(job(xy=xy, uv=uv))
-        self.assertGreater(outer['segments'], 40)
+        self.assertEqual(outer['segments'], 4)
         inner = plan(job(xy=xy,uv=uv,xy_contour=1,uv_contour=1,mode='inner',access=True,
                          entry_x=95,entry_y=95,entry_u=100,entry_v=95,
                          exit_x=95,exit_y=95,exit_u=100,exit_v=95))
@@ -334,8 +334,9 @@ class PlanTests(unittest.TestCase):
         self.assertTrue(all(math.isfinite(v) for p in result['path'] for v in p))
 
     def test_corner_preservation_and_equal_sequences(self):
-        a,b = synchronize(rectangle(19,7), rectangle(11,23), 4)
+        a,b = synchronize(rectangle(19,7), rectangle(11,23))
         self.assertEqual(len(a),len(b))
+        self.assertEqual(len(a)-1, 4)
         for original in rectangle(19,7):
             self.assertTrue(any(math.dist(original,p)<1e-8 for p in a))
         for original in rectangle(11,23):
@@ -346,7 +347,7 @@ class PlanTests(unittest.TestCase):
     def test_open_corners_with_different_lengths_and_collinear_points(self):
         a = [[0,0],[10,0],[90,0],[90,10]]
         b = [[0,0],[5,0],[5,80]]
-        left,right = synchronize(a,b,40)
+        left,right = synchronize(a,b)
         index = left.index([90,0])
         self.assertEqual(right[index], [5,0])
         self.assertTrue(all(p[1] == q[1] == 0 for p,q in zip(left[:index],right[:index])))
@@ -355,10 +356,30 @@ class PlanTests(unittest.TestCase):
 
     def test_different_corner_counts_rejected(self):
         with self.assertRaisesRegex(CamError, 'Eckzuordnung'):
-            synchronize(rectangle(), [[0,0],[40,0],[20,30],[0,0]], 40)
+            synchronize(rectangle(), [[0,0],[40,0],[20,30],[0,0]])
+
+    def test_automatic_segments_ignore_legacy_minimum(self):
+        result = plan(job(burn_radius=0))
+        self.assertEqual(result['segments'], 4)
+        for legacy in (4, 2000, None, 'ungueltig'):
+            with self.subTest(legacy=legacy):
+                other = plan(job(burn_radius=0, segments=legacy))
+                self.assertEqual(other['sections'], result['sections'])
+
+    def test_automatic_curve_segments_preserve_both_profiles(self):
+        profiles = [import_profile('circle.svg', f'<svg><circle r="{r}mm"/></svg>'.encode())
+                    for r in (20, 35)]
+        data = job(xy=profiles[0], uv=profiles[1], burn_radius=0)
+        a, b = [prepared(data, name)[0] for name in ('xy', 'uv')]
+        left, right = synchronize(a, b)
+        self.assertEqual(len(left), len(right))
+        self.assertGreaterEqual(len(left), max(len(a), len(b)))
+        for original, sampled in ((a, left), (b, right)):
+            for point in original:
+                self.assertTrue(any(math.dist(point, p) < 1e-7 for p in sampled))
 
     def test_compensated_corners_reached_in_same_gcode_block(self):
-        result = plan(job(controller_confirmed=True,s_max=2000,segments=4,**outside_access()))
+        result = plan(job(controller_confirmed=True,s_max=2000,**outside_access()))
         moves = [line for line in result['gcode'].splitlines() if line.startswith('G1 ')]
         # Beide Rechtecke beginnen nach dem Offset auf der unteren Kante.
         # Jede folgende Ecke muss auf beiden Seiten im selben Satz liegen.

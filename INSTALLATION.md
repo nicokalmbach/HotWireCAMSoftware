@@ -74,7 +74,7 @@ python app.py
 
 1. Die Startseite zeigt „HotWireCamSoftware“ an.
 2. Gestaltung und Navigation werden dargestellt.
-3. Die Fußzeile zeigt die Versionsnummer aus `version.py` (aktuell `0.2.5`).
+3. Die Fußzeile zeigt die Versionsnummer aus `version.py` (aktuell `0.2.7`).
 4. „Demobeispiel laden“ wählen: Block, Bemaßung und importierte Konturen erscheinen
    sofort unter den Blockeingaben. Blocklänge ändern und beide Abstände prüfen.
 5. „Seitenschnitt XY“ oder „Seitenschnitt UV“ wählen und das Profil ziehen oder
@@ -88,13 +88,24 @@ python app.py
    Block. Bei Bedarf tatsächliche positive Schalterlagen X/U eintragen;
    leere Felder verwenden +Raumbreite/2. „Schneidweg berechnen“ prüft sofort.
    Start/Ende, Schieberegler und Wiedergabe ausprobieren. Für manuelle Zugänge
-   die entsprechende Option aktivieren und gültige Zugangspunkte eintragen.
+   unter „Arbeitsraum & Drahtweg“ „Einfahrt setzen“ und „Ausfahrt setzen“ wählen
+   und die Punkte direkt im Modell anklicken. Standardmäßig werden beide Seiten
+   parallel gesetzt; XY/UV können auch einzeln gewählt werden. Markierte Ebene,
+   Fadenkreuz, Punktebestätigung und Abbruch mit Escape prüfen. Die Blockunterseite
+   darf nicht übernommen werden. Die Auswahl schaltet den automatischen Zugang aus;
+   erst mit Einfahrt und Ausfahrt für beide Seiten wird neu geplant.
    Während Ein-/Ausfahrt muss die Zustandszeile G1 und Heizung EIN (M3) anzeigen;
    der orange Draht muss auch innerhalb dieses Satzes kontinuierlich fahren.
    G1-Wiedergabe 1×/10×/50× prüfen. Die Zeit wird aus ausgegebenem F ermittelt;
    G0 bleibt mit 1 s je nicht leerem Satz ausdrücklich schematisch.
-6. Alternativ `examples/profil_xy.svg` und `examples/profil_uv.svg` laden, Maße und
-   Schnittparameter eingeben und den Weg berechnen. Alle Beispielwerte sind Demodaten.
+6. Alternativ unter „Arbeitsraum & Drahtweg“ nacheinander XY und UV als Ziel wählen
+   und `examples/profil_xy.svg` und `examples/profil_uv.svg` über „SVG/DXF einfügen“
+   laden oder jeweils eine Datei auf den umrandeten Importbereich/Canvas ziehen.
+   Ziel und Hervorhebung prüfen. Den Symbolknopf „Profil im Block zentrieren“
+   ausprobieren. Für einheitenlose DXF den gemeinsamen Faktor unter
+   „DXF-Importoptionen“ vor dem Import setzen. Maße und Schnittparameter eingeben
+   und den Weg berechnen; eine Mindestsegmentzahl wird nicht mehr abgefragt.
+   Alle Beispielwerte sind Demodaten.
 7. Ein Export benötigt zusätzlich den realen S-Maximalwert und ein passendes,
    bestätigtes Steuerungsprofil. Ohne diese Angaben bleibt die Vorschau verfügbar.
    G-Code prüfen: Start X0/Y0/U0/V0 am zuvor per Kontaktschalter gesetzten
@@ -110,6 +121,15 @@ python app.py
 
 Diese Prüfung bestätigt die lokale Schnittplanung; Maschinenanbindung und reale
 Stromregelung sind nicht implementiert.
+
+## Bedienlayout einrichten
+
+Seit 0.2.6 steht in der Seitennavigation „Layout bearbeiten“ zur Verfügung.
+Bedienfelder anordnen, volle/halbe Breite wählen und „Speichern“ verwenden.
+Das Layout bleibt bei gleicher Website-Adresse im jeweiligen Browser erhalten;
+es benötigt keine zusätzliche Installation oder Serverkonfiguration. Schritte,
+Tastaturbedienung und Standardlayout beschreibt das
+[README](README.md#bedienfelder-selbst-anordnen). Aufträge werden dabei nicht gespeichert.
 
 ## Automatisierte Prüfungen
 
@@ -147,6 +167,19 @@ Die Python-Tests verändern außerdem gezielt Codeausgaben, um eine Exportsperre
 bei falschem Vorschub, Positionen oder kalten G1-Ein-/Ausfahrten zu prüfen.
 Seit 0.2.5 zusätzlich der rückgelesene 10-mm-Heizvorlauf, alternative
 Eintrittsseiten bei fehlendem Seitenabstand und Exportsperre ohne Freiraum.
+Seit 0.2.6 zusätzlich Layoutreihenfolge und Breite, Speichern mit Neuladen,
+Abbrechen und Standardlayout, synthetische Pointer-Ereignisse und Tastatur,
+mobile Darstellung sowie beschädigter/gesperrter Browserspeicher. Der bestehende
+CAM-Ablauf wird anschließend mit umgeordneten Feldern geprüft. Ein physisches
+Touchgerät wird dadurch nicht geprüft.
+Seit 0.2.7 zusätzlich einziger Dateiimport in der Vorschau, Datei-Drop auf
+Importbereich und Canvas für XY/UV, Mehrfachdrop, Weitergabe des DXF-Faktors,
+Zentriersymbol und Planung ohne manuelle Segmentvorgabe. Die Python-Tests prüfen
+vier Segmente für Rechtecke ohne Abbrand sowie den Erhalt beider Kurvenauflösungen.
+Die Browserprüfung umfasst außerdem manuelle Drahtpunkte per Modellklick auf
+XY/UV und parallel, Rückprojektion im räumlichen Modell und Seitenschnitt,
+Tastaturauswahl/Abbruch, Kantenrasten, gesperrte Unterseite und Raumgrenzen,
+fehlende Punkte ohne Planungsanfrage sowie die Übernahme in den berechneten Weg.
 Browser-Sandboxrestriktionen können ihren Start verhindern.
 Dann die oben beschriebenen Schritte manuell im Browser prüfen.
 

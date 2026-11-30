@@ -1,16 +1,15 @@
 # Roadmap
 
-Die Anwendung trägt Version `0.2.5`. Sie berechnet bereits synchronisierte
+Die Anwendung trägt Version `0.2.7`. Sie berechnet bereits synchronisierte
 Vierachs-Drahtwege, erzeugt XYUV-G-Code und gibt den eigenen Export in der
 Vorschau wieder. Eine Verbindung zur Maschine, reale Achsbewegungen und
 Referenzfahrten sind noch nicht implementiert.
 
 Die künftigen Versionsziele sind auf diesen Stand abgestimmt. Es sind geplante
 Meilensteine ohne festgelegte Termine; Schnittstelle und Zuständigkeiten müssen
-mit der Hardwaregruppe abgestimmt werden. Die Versionsnummer wird durch diese
-Planungsänderung nicht erhöht.
+mit der Hardwaregruppe abgestimmt werden.
 
-## Bisheriger Stand bis 0.2.5
+## Bisheriger Stand bis 0.2.7
 
 Die Einträge bis 0.2.0 enthalten auch die ursprünglichen Hardwareziele. Ihre
 offenen Anteile werden in der künftigen Planung ab 0.3.0 weitergeführt.
@@ -25,6 +24,8 @@ offenen Anteile werden in der künftigen Planung ab 0.3.0 weitergeführt.
 | 0.2.3 | Maschinenbezug und aufliegendes Rohteil | G0 ab Kontaktschalter-Maschinennullpunkt, getrennte Bezugspunkte und Zugänge nur oben/seitlich; Unterseite gesperrt |
 | 0.2.4 | G-Code-Prüfung und Programmwiedergabe | Eigenen Export rücklesen und gegen Planung prüfen; G1-Ein-/Ausfahrt kontinuierlich nach F, Heizstatus aus M3/M5 |
 | 0.2.5 | Heizung vor Materialeintritt | M3/S mindestens 10 mm vor Eintritt, äußerer G1-Heizvorlauf, Freiraumprüfung und Wiedergabe aus Code |
+| 0.2.6 | Bedienfelder selbst anordnen | Zehn Karten per Maus/Touch oder Tastatur umsortieren, volle/halbe Breite wählen, im Browser speichern, abbrechen und Standardlayout wiederherstellen |
+| 0.2.7 | Import und Segmentierung vereinfachen | Ein Dateiimport bei der Vorschau, Drag & Drop im Importbereich, Zentriersymbol und automatische Segmentanzahl aus beiden Profilen |
 
 ## Künftige Versionsziele
 
@@ -43,7 +44,7 @@ X/Y bewegen ein Drahtende horizontal und vertikal, U/V das andere. 0.4.0
 betrifft das einzelne Verfahren und Referenzieren dieser realen Achsen; 0.5.0
 betrifft ihre koordinierte Ausführung durch die Maschinensteuerung. Die
 Vierachsplanung, Synchronisierung der Profile und G-Code-Wiedergabe sind bereits
-Teil des CAM-Stands 0.2.5.
+Teil des CAM-Stands 0.2.7.
 
 Fehlerbehandlung und passende Tests gehören zu jedem Umsetzungsschritt; 0.6.0
 vertieft den robusten Betrieb, 0.8.0 prüft das Zusammenspiel des Gesamtsystems.
@@ -61,11 +62,15 @@ Implementierung einer Thermiksimulation oder Drahtdurchhangkompensation.
 - G-Code-Dialekt, F-Vorschubinterpretation und M3/S/M5-Zuordnung zum Stromregler
   bestätigen; Maschinenmaße und Material-Abbrand praktisch ermitteln.
 
-## Umgesetzte CAM-Funktionen (Stand 0.2.5)
+## Umgesetzte CAM-Funktionen (Stand 0.2.7)
 
 Folgende lokale CAM-Funktionen sind bereits implementiert und bilden die
 Grundlage für die geplante Maschinenanbindung:
 
+- Anpassbares Bedienlayout: eigenständige Karten, Reihenfolge und Breite über
+  „Layout bearbeiten“, Maus/Touch und Tastatur, Speichern je Browser,
+  Abbrechen und Standardlayout. Keine geräteübergreifende Synchronisierung
+  oder Benutzer-/Rechteverwaltung.
 - Zwei SVG-/DXF-Profile, Einheitenumrechnung und Auswahl einzelner Konturen.
 - Wahlweise XY-Datei und Kontur für beide Seiten verwenden; gekoppelte Zentren
   der gesamten Dateiausdehnungen auch bei verschiedenen Dateien/Skalierungen.
@@ -81,8 +86,13 @@ Grundlage für die geplante Maschinenanbindung:
 - SVG-Kurvenstützpunkte von echten Segmentübergangsecken unterschieden;
   unterschiedlich große Kreise und unterschiedlich abgetastete SVG-Kurven
   einschließlich Abbrand und Teilschnitten synchronisierbar.
+- Automatische Segmentanzahl aus den Ecken und Kurvenstützpunkten beider Profile;
+  keine einstellbare Mindestanzahl oder künstliche Unterteilung gerader Abschnitte.
 - Nennprogramm vor Abbrandkorrektur; Außen-/Innenoffsets und offene Links-/Rechtswege.
 - Innenkonturen mit gerader Ein-/Ausfahrt und benutzerdefiniertem Zugangspunkt.
+  Manuelle Ein-/Ausfahrtspunkte direkt im Modell anklicken, auf XY/UV einzeln
+  oder parallel. Aktive Ebene, Fadenkreuz und Drahtlage sichtbar; Tastaturauswahl,
+  Abbruch und Kantenrasten, keine sichtbaren Koordinatenfelder für Zugangspunkte.
 - Automatische kurze Randzugänge zu den eingestellten Start-/Endpunkten,
   ohne Durchquerung des Bauteilinneren in 21 geprüften Querschnitten; vollständiger
   Materialschnitt einschließlich Abbrand im Block. Ein-/Austritt oben oder seitlich;
@@ -104,7 +114,8 @@ Grundlage für die geplante Maschinenanbindung:
   mit Schnittvorschub. Freiraum berücksichtigt, alternative Eintrittsseiten
   geprüft; keine zusätzliche Aufheizpause oder Temperaturregelung.
 - Sofortanzeige von Raum, Block und Maßlinien ohne Schneidwegberechnung;
-  Direktimport per Dateiauswahl oder Drag-and-drop auf die Arbeitsraumansicht,
+  einziger Dateiimport per Dateiauswahl oder Drag & Drop auf den Importbereich
+  einschließlich Arbeitsraumansicht, gemeinsamer DXF-Faktor und Zentriersymbol,
   gemeinsame Zentrierung, Ziehen/Pfeiltasten im Seitenschnitt und gekoppelte
   Positionsfelder mit sofortiger Blockwarnung und automatischer Serverprüfung.
   Berechnete Wege

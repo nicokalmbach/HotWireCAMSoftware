@@ -18,8 +18,14 @@ Der Installer überschreibt keine vorhandenen Benutzer, Installationen oder Dien
 | Gestaltung fehlt oder bleibt veraltet | Seite mit `Strg+F5` neu laden und prüfen, ob `static/css/style.css` vorhanden ist. |
 | Neue Formularelemente fehlen trotz geänderter HTML-Datei | Der laufende Server kann noch die alte Vorlage im Speicher halten. Projektinstanz mit `Strg+C` beenden und über `start.cmd` neu starten, anschließend die Seite mit `Strg+F5` neu laden. Beim lokalen Fall auf Port 5001 lieferte der richtige Projektprozess eine alte Vorlage ohne die neue Profil-Checkbox aus; nach dem Neustart enthielt die HTTP-Antwort die Checkbox. |
 | Angezeigte Version bleibt unverändert | `version.py` speichern, den Server beenden und erneut starten. |
+| Bedienfelder stehen an unerwarteten Positionen | „Layout bearbeiten“ öffnen, „Standardlayout“ und danach „Speichern“ wählen. Mit „Abbrechen“ bleibt das vorherige Layout erhalten. |
+| Layout fehlt nach Neuladen oder auf einem anderen Gerät | „Speichern“ im Layoutmodus verwenden. Die Anordnung gilt nur für dasselbe Browserprofil und dieselbe Website-Adresse mit Protokoll, Host und Port. Bei gesperrtem Browserspeicher gilt sie nur bis zum Neuladen; den Hinweis der Website beachten. Gelöschte Website-Daten entfernen auch die Anordnung. |
+| Hinweis „Gespeichertes Layout unlesbar“ | Beschädigtes JSON oder eine unbekannte Schemaversion werden durch das Standardlayout ersetzt, ohne die Bedienung zu sperren. Gewünschte Anordnung einstellen und „Speichern“ wählen, um den gespeicherten Wert zu ersetzen. |
+| Halbe Bedienfelder stehen untereinander | Bis einschließlich 1100 px Fensterbreite werden alle Karten in einer Spalte dargestellt. Fenster verbreitern; die gespeicherten Breiten bleiben erhalten. |
 | Import schlägt fehl | SVG oder ASCII-DXF mit unterstützten Konturen verwenden. Text in Pfade umwandeln, DXF-Blöcke auflösen. Z muss 0 sein; Details zum Formatumfang stehen in ARCHITECTURE.md. Maximal 4 MiB pro Anfrage und 20000 Punkte je Profil. |
-| DXF ist falsch skaliert | Einheiten im DXF-Header prüfen. Nur bei einheitenlosen Dateien gilt „mm pro Einheit“; Faktor vor dem erneuten Import setzen. |
+| DXF ist falsch skaliert | Einheiten im DXF-Header prüfen. Nur bei einheitenlosen Dateien gilt „mm pro Einheit“; den gemeinsamen Faktor unter „Arbeitsraum & Drahtweg“ → „DXF-Importoptionen“ vor dem erneuten Import setzen. |
+| Dateiimport in den Profilkarten fehlt | Seit 0.2.7 erfolgt der Import ausschließlich bei „Arbeitsraum & Drahtweg“. XY oder UV wählen und „SVG/DXF einfügen“ verwenden oder genau eine Datei in den umrandeten Bereich einschließlich Canvas ziehen. Für eine eigene UV-Datei die XY-Profilübernahme ausschalten. |
+| Mindestsegmentzahl fehlt / Export enthält weniger Sätze | Seit 0.2.7 bestimmen Ecken und Kurvenstützpunkte beider Profile die Segmentanzahl automatisch. Gerade Strecken werden nicht künstlich unterteilt; Kurvenstützpunkte bleiben erhalten. Alte API-Angaben `segments` beeinflussen die Planung nicht mehr. |
 | SVG steht vertikal anders als im Editor | SVG-Y wird beim Import gespiegelt, damit Maschinen-Y nach oben zeigt. Die Datei wird danach mit ihrer unteren linken Ecke positioniert. |
 | Bauteil liegt außerhalb des Schneidraums | Seit 0.2.0 gilt X/U zwischen −Raumbreite/2 und +Raumbreite/2, Y/V zwischen 0 und Raumhöhe. Alle Nennkonturen müssen zusätzlich in den zentrierten Block passen. Auch projizierte Achspositionen, Abbrand und Ein-/Ausfahrt müssen in den Maschinenraum passen. Bei schrägem Draht können die Achsen weiter außen liegen als die Bauteilprofile. Blockmaße und Profilpositionen prüfen. |
 | Alte Aufträge melden fehlende Blockmaße | Seit 0.2.0 sind Blockbreite, Blockhöhe und Blocklänge Pflichtangaben. Die Profilebenen werden daraus automatisch berechnet; bisherige manuelle Abstände werden nicht übernommen. Profil- und Zugangspunkte auf den zentralen X/U-Nullpunkt umstellen. |
@@ -28,12 +34,13 @@ Der Installer überschreibt keine vorhandenen Benutzer, Installationen oder Dien
 | Zwischenquerschnitt kollabiert oder überschneidet sich | Korrespondierende Startpunkte, Endpunkte und Laufrichtungen beider Profile prüfen. Unterschiedliche Ausgangspunkte können einen verdrehten Drahtweg erzeugen. |
 | Eckzuordnung nicht eindeutig | Beide Schnittverläufe benötigen gleich viele echte Ecken in korrespondierender Reihenfolge. Start/Ende und Laufrichtung prüfen. SVG-Kreise und SVG-Kurven dürfen seit der Korrektur unterschiedlich viele Stützpunkte haben. Server nach dem Update neu starten, Seite neu laden und beide SVG-Dateien erneut importieren, um die neuen Eckinformationen zu erhalten. DXF und alte Profildaten ohne Eckinformationen zählen weiterhin nichtkollineare Stützpunkte als Ecken; reine Linienpolygone liefern keine ursprünglichen Kurveninformationen. Zusätzliche Punkte auf geraden Kanten sind unkritisch. Die Prüfung gilt auch nach Abbrandkorrektur und für vollständige Konturen bei Teilschnitten. |
 | Export bleibt deaktiviert | Automatische Geometrieprüfung abwarten oder „Schneidweg berechnen“ wählen. Für Export zusätzlich S-Maximum und passendes Steuerungsprofil eintragen/bestätigen. Fehlende Angaben oder ein Fehler verwerfen den vorherigen Export. |
-| Innenkontur wird abgewiesen | Manuelle Ein-/Ausfahrt aktivieren und alle Zugangspunkte eintragen. Ein innerer Einfädelpunkt allein ist kalt ab Maschinennullpunkt nicht erreichbar und erlaubt nur die Schnittvorschau. Für den Export einen außen erreichbaren Start/Austritt und gegebenenfalls einen separat geplanten Zugangsschlitz vorsehen; Innenzugänge werden nicht automatisch geplant. |
+| Innenkontur wird abgewiesen | Unter „Arbeitsraum & Drahtweg“ Einfahrt und Ausfahrt für beide Seiten im Modell setzen. Ein innerer Einfädelpunkt allein ist kalt ab Maschinennullpunkt nicht erreichbar und erlaubt nur die Schnittvorschau. Für den Export einen außen erreichbaren Start/Austritt und gegebenenfalls einen separat geplanten Zugangsschlitz vorsehen; Innenzugänge werden nicht automatisch geplant. |
 | Fehlendes Modul ezdxf, shapely oder svgelements | Abhängigkeiten mit `.\.venv\Scripts\python.exe -m pip install -r requirements.txt` aktualisieren. |
 | ezdxf meldet fehlendes Cache-Verzeichnis | Der optionale Schriftcache kann in eingeschränkten Umgebungen nicht geschrieben werden. Für die hier unterstützten Geometrien wird kein Schriftcache benötigt; Text wird nicht importiert. |
 | Optionaler Browsertest startet nicht | Microsoft Edge muss am im Testskript angegebenen Standardpfad installiert sein. Bei Browser-/GPU-Sandboxfehlern die manuelle Funktionsprüfung aus INSTALLATION.md verwenden. |
 | Block oder importierte Kontur fehlt in der Sofortansicht | Gültige Maschinen- und Blockmaße eingeben. Für die Profilanzeige werden zusätzlich Position und positive Skalierung benötigt. Die Zielseite beim Direktimport prüfen; UV verwendet bei aktivierter Profilübernahme die XY-Datei. Außen liegende Profile werden mit Hinweis angezeigt. |
-| Einfahrt ist nicht als Weg eingezeichnet | Bei automatischem Randzugang müssen beide Profile und alle Planungsparameter gültig sein. Feedback unter dem Canvas prüfen; nach 250 ms Eingabepause wird neu gerechnet. Für manuelle Zugänge alle Zugangspunkte eintragen. Ohne beide Zugangsoptionen beginnt der Weg auf der Kontur. |
+| Einfahrt ist nicht als Weg eingezeichnet | Bei automatischem Randzugang müssen beide Profile und alle Planungsparameter gültig sein. Feedback unter dem Canvas prüfen; nach 250 ms Eingabepause wird neu gerechnet. Für manuelle Zugänge Einfahrt und Ausfahrt auf XY und UV im Modell setzen; die Bestätigung neben dem Modell zeigt fehlende Punkte. Ohne beide Zugangsoptionen beginnt der Weg auf der Kontur. |
+| Klick im Modell verschiebt das Profil statt die Einfahrt | Zuerst „Einfahrt setzen“ oder „Ausfahrt setzen“ wählen. Das aktive Werkzeug ist hervorgehoben, der Zeiger wird zum Fadenkreuz. In der räumlichen Ansicht die markierte XY-/UV-Ebene beachten; „Beide Seiten parallel“ setzt dieselbe Position für beide Drahtenden. Escape beendet die Auswahl. |
 | Profil lässt sich nicht ziehen | „Seitenschnitt XY“ oder „Seitenschnitt UV“ wählen und innerhalb der Profilausdehnung ziehen. Im räumlichen Drahtmodell gibt es keine Ziehfunktion. Alternativ Canvas fokussieren und Pfeiltasten verwenden (1 mm, mit Umschalt 10 mm). Beide Dateizentren werden gemeinsam verschoben. |
 | Andere Profilseite ändert ihre Positionsfelder mit | Seit 0.2.2 sind die Mittelpunkte der gesamten Dateiausdehnungen gekoppelt. Verschiedene Skalierungen können deshalb unterschiedliche Werte für die unteren linken Ecken erfordern. Das gilt auch beim Wiederherstellen einer separaten UV-Datei. |
 | Automatik meldet Abbrandbahn außerhalb des Blocks | Kontur und Materialschnitt müssen einschließlich Abbrand im Block bleiben; nur der separate Heizvorlauf liegt in der Luft davor. Profil weiter vom Rand platzieren; mindestens den tatsächlichen Abbrand berücksichtigen, an scharfen Ecken kann der Offset weiter reichen. |
@@ -110,6 +117,24 @@ Für 0.2.5 bestehen 58 von 60 Tests, einschließlich aller fünf neuen Prüfunge
 für den 10-mm-Heizvorlauf und fehlenden Freiraum. Die beiden bekannten Fehler
 bleiben offen. Der erweiterte Chrome-Test für Heizvorlauf und M3/G1 vor dem
 Rohteileintritt bestand außerhalb der Sandbox. Keine Hardwareprüfung.
+Für 0.2.6 bestehen weiterhin 58 von 60 Python-Tests mit denselben zwei bekannten
+Fehlern. Der erweiterte Chrome-Test bestand außerhalb der Sandbox: Layoutspeicherung
+und Neuladen, Abbrechen/Standardlayout, Breite, Pointer-/Tastaturbedienung,
+mobile Darstellung und Rückfall bei Speicherfehlern sowie der bestehende CAM-Ablauf
+mit umgeordneten Feldern. In der Sandbox scheiterte Chrome bereits am GPU-Prozess.
+Die Pointerprüfungen sind synthetisch; kein physisches Touchgerät geprüft.
+Für 0.2.7 bestehen 60 von 62 Python-Tests; die beiden oben genannten Fehler
+bleiben wie bei der Prüfung vor der Änderung offen. Beide neuen Prüfungen zur
+automatischen Segmentierung sind erfolgreich. Der erweiterte Chrome-Test
+bestand außerhalb der Sandbox, einschließlich zentralem Dateiimport, XY-/UV-Drop
+auf Importbereich und Canvas, Mehrfachdrop, DXF-Faktor, Zentriersymbol und
+bestehendem Layout-/CAM-Ablauf. In der Sandbox scheiterte der Browserstart erneut
+am GPU-Prozess. Keine Hardware- oder LXC-Prüfung durchgeführt.
+Die erweiterte Browserprüfung der manuellen Modellklicks bestand ebenfalls
+außerhalb der Sandbox: getrennte XY-/UV- und parallele Auswahl, räumliche
+Rückprojektion und Seitenschnitt, Kantenrasten und gesperrte Unterseite,
+unvollständige Auswahl, Planner-Übernahme, Tastatur und Abbruch. Der Python-Stand
+bleibt bei 60/62 mit denselben zwei bekannten Fehlern. Kein physisches Touchgerät geprüft.
 
 Bei ungelösten Problemen die Python-Version, Anwendungsversion, ausgeführten Befehle,
 Fehlermeldung sowie erwartetes und tatsächliches Verhalten notieren. Keine Zugangsdaten

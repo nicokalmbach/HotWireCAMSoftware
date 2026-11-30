@@ -7,12 +7,16 @@ HotWireCamSoftware ist ein Hochschulprojekt für eine browserbasierte CAM-Anwend
 
 Implementiert sind SVG-/DXF-Import, Konturauswahl, gekoppelte Profilzentren mit Verschieben im Seitenschnitt, automatische Randzugänge mit Kaltanfahrt ab Nullpunkt, Start-/Endpunkte als Weganteile, Abbrandkorrektur, Innenkonturen mit manueller Ein-/Ausfahrt sowie ein animiertes Drahtmodell. Die Anwendung prüft Raumgrenzen, ungültige Konturen, kollabierende Abbrandkorrekturen und 21 Zwischenquerschnitte auf Überschneidungen.
 
+Die Bedienfelder lassen sich über „Layout bearbeiten“ selbst anordnen und in
+voller oder halber Breite darstellen. Das gespeicherte Layout bleibt beim
+Neuladen in demselben Browser erhalten.
+
 Eine Maschinenanbindung und thermische Simulation sind nicht implementiert. Maschinenmaße und Schnittparameter trägt der Nutzer ein. Der generische G-Code setzt XYUV, G0/G1 sowie G21/G90/G94 und M3/S/M5 zur Ansteuerung eines Stromreglers voraus; diese Zuordnung muss zur Hardware passen. Vorschau und Planung sind auch ohne Steuerungsprofil möglich.
 
 ## Schnittdaten vorbereiten
 
 1. Raumbreite X/U, Raumhöhe Y/V und Abstand der Achsebenen direkt an den Maßlinien des räumlichen Maschinenmodells eintragen (mm). Führungssäulen, Schlitten und Grundschienen zeigen die Orientierung; der Arbeitsraum ist transparent gelb und der Schneiddraht orange dargestellt. Das Modell ist bereits ohne Profile sichtbar und nicht maßstabsgetreu. Auf kleinen Bildschirmen lässt es sich horizontal scrollen. Blockbreite X/U, Blockhöhe Y/V und Blocklänge zwischen den Achsebenen eingeben. Der Block steht mittig in X/U und zwischen den Drahtführungen, mit seiner Unterseite auf Y/V = 0. Die Abstände zu den Achsebenen berechnen sich automatisch: je Seite `(Achsebenenabstand − Blocklänge) / 2`. Die Profile liegen auf den beiden Stirnflächen des Blocks.
-2. Für XY und UV jeweils eine SVG- oder DXF-Datei laden. Alternativ bei der ersten Profileingabe „Dieses Profil für beide Seiten verwenden“ aktivieren: Datei und Konturauswahl von XY gelten dann auch für UV. Die Mittelpunkte der gesamten Dateiausdehnungen bleiben gekoppelt, auch bei verschiedenen Skalierungen. Positionen führen die andere Seite mit; Start/Ende und Laufrichtung bleiben separat. Nach dem Abwählen steht ein zuvor geladenes UV-Profil wieder zur Verfügung und wird am gemeinsamen Zentrum ausgerichtet. Der Inhalt wird im Speicher verarbeitet; Dateipfade werden weder kontrolliert noch gespeichert. Jede Datei darf mehrere Konturen enthalten.
+2. Unter „Arbeitsraum & Drahtweg“ XY oder UV als Importziel wählen und jeweils eine SVG- oder DXF-Datei laden oder in den Importbereich ziehen. Alternativ dort „Dieses Profil für beide Seiten verwenden“ aktivieren: Datei und Konturauswahl von XY gelten dann auch für UV. Die Mittelpunkte der gesamten Dateiausdehnungen bleiben gekoppelt, auch bei verschiedenen Skalierungen. Positionen führen die andere Seite mit; Start/Ende und Laufrichtung bleiben separat. Nach dem Abwählen steht ein zuvor geladenes UV-Profil wieder zur Verfügung und wird am gemeinsamen Zentrum ausgerichtet. Der Inhalt wird im Speicher verarbeitet; Dateipfade werden weder kontrolliert noch gespeichert. Jede Datei darf mehrere Konturen enthalten.
 3. Je eine Kontur auswählen. Ein Auftrag bearbeitet ein Konturpaar; Löcher separat vor der Außenkontur planen. SVG-Maße/viewBox werden mit 96 dpi in mm umgerechnet und Y nach oben gespiegelt. DXF-Einheiten stammen aus dem Header; für einheitenlose DXF ist der Faktor einzugeben. Profilpositionen beziehen sich auf die untere linke Ecke der gesamten jeweiligen Datei; die Lage ihrer Innenkonturen bleibt erhalten.
 4. Start/Ende in Prozent der Konturlänge und gegebenenfalls Laufrichtung einstellen. Geschlossene Profile werden zunächst gegen den Uhrzeigersinn orientiert. Gleiche Start-/Endwerte ergeben eine volle Runde; offene Profile benötigen Ende > Start nach Richtungswahl.
 5. Vorschub, Leistung und Abbrandradius (halbe Schnittbreite) setzen. Außenkonturen werden nach außen, Löcher nach innen korrigiert. Offene Profile unterstützen Links/Rechts; „Direkt auf Kontur“ deaktiviert die Korrektur.
@@ -22,19 +26,45 @@ Eine Maschinenanbindung und thermische Simulation sind nicht implementiert. Masc
 
 „Demobeispiel laden“ füllt einen Beispielauftrag. Dessen Maße, Vorschub und Leistung sind **keine Hardwareparameter**. Importierbare Beispieldateien stehen unter [examples/](examples/). Details und Grenzen beschreibt die [Architektur](ARCHITECTURE.md).
 
-Die maßstäbliche Ansicht „Arbeitsraum & Drahtweg“ erscheint direkt unter den
-Blockeingaben: Maschinenraum bereits mit gültigen Maschinenmaßen, Block mit
+Im Standardlayout erscheint die maßstäbliche Ansicht „Arbeitsraum & Drahtweg“
+nach Blockeingaben und Maschinennullpunkten: Maschinenraum bereits mit gültigen
+Maschinenmaßen, Block mit
 gültigen Blockmaßen. Maßlinien zeigen Blockbreite, Höhe, Länge sowie Abstände
 zu beiden Achsebenen, X/U-Freiraum je Seite und Freiraum nach oben.
 
-Dort XY oder UV als Ziel wählen und eine SVG-/DXF-Datei einfügen oder auf die
-Ansicht ziehen. Die Dateifelder unter „Profilimport“ bleiben verfügbar. Neue
-Dateien werden bei gültiger Blockhöhe anhand ihrer gesamten Ausdehnung in X/U
-und Y/V zentriert. „Profil im Block zentrieren“ richtet beide Dateizentren erneut aus.
+Dort liegt der einzige Dateiimport: XY oder UV als Ziel wählen und über
+„SVG/DXF einfügen“ eine Datei laden oder genau eine Datei auf den umrandeten
+Importbereich einschließlich Ansicht ziehen. Der Bereich wird beim Ziehen
+hervorgehoben. Unter „DXF-Importoptionen“ steht ein gemeinsamer Faktor für den
+nächsten Import einer einheitenlosen DXF bereit; Header-Einheiten haben Vorrang.
+Neue Dateien werden bei gültiger Blockhöhe anhand ihrer gesamten Ausdehnung in X/U
+und Y/V zentriert. Der Symbolknopf mit nach innen gerichteten Pfeilen richtet
+beide Dateizentren erneut aus (Tooltip „Profil im Block zentrieren“).
+Die beiden Karten unter „Profileinstellungen“ enthalten Konturauswahl und Profilwerte.
 In „Seitenschnitt XY“ oder „Seitenschnitt UV“ das Profil direkt ziehen. Bei
 fokussierter Ansicht verschieben Pfeiltasten um 1 mm, mit Umschalt um 10 mm.
 Positions- und Skalierungsfelder wirken ebenfalls auf die gekoppelten Zentren.
 Für eine eigene UV-Datei muss die Übernahme des XY-Profils ausgeschaltet sein.
+
+Die Segmentanzahl wird automatisch aus den Ecken und Kurvenstützpunkten beider
+Profile einschließlich Abbrandbahn bestimmt. Gerade Abschnitte erhalten keine
+künstlichen Zwischenpunkte; die Kurvenauflösung des Imports bleibt erhalten
+(Zielabweichung 0,03 mm vor Skalierung, keine garantierte Gesamttoleranz).
+Eine Mindestanzahl muss nicht mehr eingestellt werden.
+
+Manuelle Drahtpunkte werden direkt im Modell gesetzt: „Einfahrt setzen“ oder
+„Ausfahrt setzen“ wählen und die gewünschte Stelle anklicken. Dadurch wird der
+manuelle Zugang aktiviert und die Randautomatik ausgeschaltet. „Beide Seiten
+parallel“ setzt beide Drahtenden mit einem Klick; für unterschiedliche Positionen
+XY und UV einzeln wählen. Im räumlichen Modell ist die aktive Stirnebene markiert,
+bei paralleler Auswahl zunächst XY. Im Seitenschnitt gilt die sichtbare Ebene.
+Das Fadenkreuz zeigt den Punkt und die geplante Drahtlage; nahe Raum- und
+Blockkanten rasten Punkte ein. Escape oder „Abbrechen“ verwirft die laufende Auswahl.
+Alternativ das Fadenkreuz mit Pfeiltasten bewegen (1 mm, mit Umschalt 10 mm) und
+mit Enter setzen. Einfahrt und Ausfahrt müssen auf beiden Seiten gesetzt sein,
+bevor die Planung startet. Die Koordinateneingaben entfallen; die Prüfung von
+Anfahrt, Heizvorlauf und Achswegen bleibt bestehen. Innenpunkte sind weiterhin
+möglich, erlauben ohne freie Kaltanfahrt jedoch keinen Export.
 
 Blocküberschreitungen werden sofort rot markiert. Nach 250 ms Eingabepause
 prüft der Server automatisch die vollständige Geometrie einschließlich Abbrand,
@@ -62,6 +92,30 @@ mit M3 und G1 aus dem rückgelesenen Code. Kann eine Eintrittsseite die 10 mm
 nicht aufnehmen, prüft die Automatik andere zugängliche Seiten. Fehlt der Platz
 überall, bleibt der geometrische Entwurf sichtbar, ohne Export oder Wiedergabe.
 
+## Bedienfelder selbst anordnen
+
+1. In der Seitennavigation „Layout bearbeiten“ öffnen.
+2. Maschinenmaße, Rohteil, Maschinennullpunkte, Vorschau, Schneidparameter,
+   Ein-/Ausfahrt, Stromregler, beide Profilfelder und Export einzeln am Griff
+   „Verschieben“ mit Maus oder Touch an die gewünschte Stelle ziehen.
+   Beim Ziehen an den Fensterrand scrollt die Seite mit.
+   Alternativ „Nach vorn“ / „Nach hinten“ verwenden; am fokussierten Griff
+   funktionieren Pfeiltasten sowie Pos1/Ende. Escape bricht einen Ziehvorgang ab.
+3. Je Feld volle oder halbe Breite wählen. Oberhalb von 1100 px Fensterbreite
+   können zwei halbe Felder nebeneinander stehen; auf schmaleren Bildschirmen
+   stehen alle Felder untereinander und behalten ihre Reihenfolge.
+4. „Speichern“ übernimmt die Anordnung. „Abbrechen“ verwirft die Layoutänderungen.
+   „Standardlayout“ setzt Reihenfolge und Breiten im Entwurf zurück; zum
+   dauerhaften Übernehmen anschließend „Speichern“ wählen.
+
+Eingaben, geladene Profile, Vorschau und Export bleiben beim Umordnen erhalten.
+„Demobeispiel laden“ verändert das Layout nicht. Gespeichert werden ausschließlich
+Reihenfolge und Breiten im lokalen Browserspeicher, keine Auftrags- oder Profildaten.
+Das Layout gilt je Browserprofil und Website-Adresse einschließlich Port; es wird
+nicht zwischen Geräten geteilt. Ist der Speicher gesperrt, gilt die Anordnung nur
+bis zum Neuladen und die Website zeigt einen Hinweis. Der Layoutmodus benötigt
+keine Anmeldung und ist keine Benutzer- oder Rechteverwaltung.
+
 ## Versionierung
 
 Die aktuelle Versionsnummer steht zentral in `version.py` (`__version__`).
@@ -69,7 +123,7 @@ Die Website zeigt sie automatisch in der Fußzeile an. Bei einem Versionswechsel
 diesen Wert sowie Changelog, [timeline.md](timeline.md) und betroffene Anleitungen
 aktualisieren; anschließend die Anwendung neu starten.
 
-Die aktuelle Version ist `0.2.5`, die ursprüngliche Startversion war `0.1.0`.
+Die aktuelle Version ist `0.2.7`, die ursprüngliche Startversion war `0.1.0`.
 Die CAM-Planung berücksichtigt bereits alle vier Achsen X/Y/U/V. Als nächste
 Meilensteine sind Maschinenanbindung und Status (0.3.0), Einzelachssteuerung
 und Referenzfahrt aller vier Achsen (0.4.0) sowie die koordinierte Ausführung
@@ -178,6 +232,7 @@ Wenn PowerShell das Aktivieren der Umgebung erlaubt, kannst du alternativ erst `
 │   └── index.html         # Startseite
 ├── static/css/style.css   # Gestaltung und responsives Layout
 ├── static/js/cam.js       # Bedienung, Drahtmodell und Download
+├── static/js/layout.js    # Bedienfelder anordnen und im Browser speichern
 ├── examples/              # SVG-Beispielprofile
 └── tests/                 # Import-, Geometrie-, API- und Browserprüfungen
 ```

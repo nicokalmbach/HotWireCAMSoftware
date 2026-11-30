@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#101923">
     <title>HotWireCamSoftware</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="{{ url_for('static', filename='js/layout.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/workspace.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/program.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/cam.js') }}" defer></script>
@@ -18,9 +19,10 @@
         <nav>
             <a class="nav-link active" href="#einstellungen" aria-current="location"><span class="nav-icon">01</span> Maschinenparameter</a>
             <a class="nav-link" href="#vorschau"><span class="nav-icon">02</span> Arbeitsraum &amp; Drahtweg</a>
-            <a class="nav-link" href="#profilimport"><span class="nav-icon">03</span> Profilimport</a>
+            <a class="nav-link" href="#profilimport"><span class="nav-icon">03</span> Profileinstellungen</a>
             <a class="nav-link" href="#gcode"><span class="nav-icon">04</span> G-Code-Export</a>
         </nav>
+        <button class="button button-muted layout-launch" id="edit-layout" type="button" aria-expanded="false" aria-controls="layout-editor" hidden>Layout bearbeiten</button>
         <div class="sidebar-footer"><span class="status-dot"></span> Lokale CAM-Anwendung</div>
     </aside>
     <main class="main-content">
@@ -30,10 +32,16 @@
             <button class="button button-muted" id="demo" type="button">Demobeispiel laden</button>
         </section>
         <div class="notice"><span class="notice-icon">i</span><p>Alle Längen in mm. Maschinenmaße selbst eintragen. Der Export verwendet generisches XYUV-G-Code mit M3/S für den Stromregler. Firmware-Zuordnung und Materialparameter müssen bekannt sein.</p></div>
+        <section class="panel layout-editor" id="layout-editor" aria-labelledby="layout-title" hidden>
+            <div><h2 id="layout-title" tabindex="-1">Bedienfelder anordnen</h2><p class="helper" id="layout-help">Am Griff mit Maus oder Touch ziehen oder „Nach vorn“ / „Nach hinten“ wählen. Am fokussierten Griff funktionieren auch die Pfeiltasten sowie Pos1/Ende. Die Breite gilt auf großen Bildschirmen; mobil stehen alle Felder untereinander. „Speichern“ merkt sich das Layout in diesem Browser.</p></div>
+            <div class="layout-actions"><button class="button button-primary" id="save-layout" type="button">Speichern</button><button class="button button-muted" id="cancel-layout" type="button">Abbrechen</button><button class="button button-muted" id="reset-layout" type="button">Standardlayout</button></div>
+        </section>
+        <p class="helper layout-status" id="layout-status" role="status" aria-live="polite"></p>
         <form id="job-form">
-            <section class="panel settings-panel" id="einstellungen">
-                <div class="panel-heading"><div class="step-number">01</div><h2>Maschinenparameter &amp; Schnittplanung</h2></div>
-                <fieldset><legend>Maschine und Bauteilposition</legend>
+            <div class="workspace-grid" id="workspace-panels">
+            <section class="panel settings-panel workspace-panel" id="einstellungen" data-layout-id="machine" data-layout-width="full">
+                <div class="panel-heading"><div class="step-number">01</div><h2>Maschinenmaße</h2></div>
+                <fieldset><legend>Maschinenraum</legend>
                     <p class="helper" id="machine-dimensions-help">Maße direkt an den Maßlinien eintragen (mm). Links liegt die XY-Achsebene, rechts die UV-Achsebene. Gelb markiert den Arbeitsraum, Orange den Schneiddraht. Das Maschinenmodell dient der Orientierung und ist nicht maßstabsgetreu.</p>
                     <div class="machine-diagram-scroll" tabindex="0" role="region" aria-label="Schneidraum mit Maßeingabe, auf kleinen Bildschirmen horizontal scrollbar">
                         <div class="machine-diagram">
@@ -131,30 +139,58 @@
                             <label class="dimension-field dimension-span">Achsebenenabstand (mm)<input name="span" type="number" min="0.01" max="1000000" step="any" required aria-describedby="machine-dimensions-help"></label>
                         </div>
                     </div>
-                    <div class="fields">
+                </fieldset>
+            </section>
+            <section class="panel settings-panel workspace-panel" id="rohteil" data-layout-id="block" data-layout-width="half">
+                <div class="panel-heading"><h2>Rohteil &amp; Blockposition</h2></div>
+                <div class="fields">
                     <label>Blockbreite X/U (mm)<input name="block_width" type="number" min="0.01" max="1000000" step="any" required></label>
                     <label>Blockhöhe Y/V (mm)<input name="block_height" type="number" min="0.01" max="1000000" step="any" required></label>
                     <label>Blocklänge zwischen XY und UV (mm)<input name="block_span" type="number" min="0.001" max="1000000" step="any" required></label>
                 </div>
                 <p class="helper">Der Styroporblock steht mittig in X/U und zwischen den Achsebenen auf der Auflageebene Y/V = 0. X/U = 0 liegt in der Mitte des Verfahrwegs; negative und positive X/U-Werte sind möglich. Die Profile liegen auf den beiden Stirnflächen des Blocks.</p>
                 <p class="helper" id="block-distances" aria-live="polite">Maschinen- und Blockmaße eingeben, um die Abstände automatisch zu berechnen.</p>
+            </section>
+            <section class="panel settings-panel workspace-panel" id="nullpunkte" data-layout-id="origins" data-layout-width="half">
+                <div class="panel-heading"><h2>Maschinennullpunkte</h2></div>
                 <p class="helper">Maschinenablauf: Alle Maschinennullpunkte per Kontaktschalter setzen. Y/V liegen unten auf Auflagehöhe, X/U auf der positiven Seite. Das Programm beginnt dort bei Maschinenkoordinaten X0 Y0 U0 V0. Im Planungsraum liegt X/U = 0 weiterhin mittig; der Rohteilnullpunkt liegt an der unteren linken Blockecke. Diese Bezugspunkte sind getrennt. Die CAM-Anwendung liest keinen Schalter und steuert keine Achsen.</p>
                 <div class="fields">
                     <label>Schalterlage X im Planungsraum (mm)<input name="machine_zero_x" type="number" min="0.000001" max="1000000" step="any" placeholder="Standard: +Breite/2"></label>
                     <label>Schalterlage U im Planungsraum (mm)<input name="machine_zero_u" type="number" min="0.000001" max="1000000" step="any" placeholder="Standard: +Breite/2"></label>
                 </div>
                 <p class="helper">Leere Schalterfelder verwenden die positive Raumgrenze +Breite/2. Bei früher schaltenden Kontakten deren tatsächliche positive Lage eintragen. Y/V = 0 auf Auflagehöhe. G-Code-Koordinaten werden auf diese Maschinennullpunkte umgerechnet.</p>
-                </fieldset>
-        <section class="panel preview-panel" id="vorschau">
+            </section>
+        <section class="panel preview-panel workspace-panel" id="vorschau" data-layout-id="preview" data-layout-width="full">
             <div class="panel-heading preview-heading"><h2>Arbeitsraum &amp; Drahtweg</h2></div>
             <div class="preview-toolbar"><label>Ansicht<select id="view"><option value="wire">Räumliches Drahtmodell</option><option value="xy">Seitenschnitt XY · links</option><option value="uv">Seitenschnitt UV · rechts</option></select></label><label class="check"><input type="checkbox" id="show-nominal" checked> Nennkontur anzeigen</label></div>
-            <div class="workspace-import">
-                <label>Datei einfügen auf<select id="insert-side"><option value="xy">XY · linke Blockseite</option><option value="uv">UV · rechte Blockseite</option></select></label>
-                <button class="button button-muted" type="button" id="insert-profile">SVG/DXF einfügen</button>
-                <button class="button button-muted" type="button" id="center-profile">Profil im Block zentrieren</button>
+            <div class="workspace-dropzone" id="workspace-dropzone">
+                <div class="workspace-import">
+                    <label>Datei einfügen auf<select id="insert-side"><option value="xy">XY · linke Blockseite</option><option value="uv">UV · rechte Blockseite</option></select></label>
+                    <input type="file" id="profile-file" accept=".svg,.dxf" hidden>
+                    <button class="button button-muted" type="button" id="insert-profile">SVG/DXF einfügen</button>
+                    <button class="button button-muted icon-button" type="button" id="center-profile" aria-label="Profil im Block zentrieren" title="Profil im Block zentrieren">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M5 5l4 4m-3 0h3V6m10-1-4 4m0-3v3h3M5 19l4-4m-3 0h3v3m10 1-4-4m0 3v-3h3"/><rect x="10.5" y="10.5" width="3" height="3" rx=".5"/></svg>
+                    </button>
+                </div>
+                <label class="check"><input type="checkbox" id="same-profile" aria-describedby="same-profile-help"> Dieses Profil für beide Seiten verwenden</label>
+                <p class="helper" id="same-profile-help">Datei und Konturauswahl von XY für UV übernehmen. Die Dateizentren bleiben auch bei unterschiedlichen Skalierungen gekoppelt; Start/Ende und Laufrichtung sind je Seite einstellbar.</p>
+                <details class="import-options"><summary>DXF-Importoptionen</summary>
+                    <label>Einheitenlose DXF: mm pro Einheit<input id="import-unit" type="number" value="1" min="0.0001" max="10000" step="any"></label>
+                    <p class="helper">Der Faktor gilt beim nächsten Import ohne DXF-Einheitenangabe.</p>
+                </details>
+                <p class="helper" id="drop-help">SVG-/DXF-Datei hierher oder auf die Ansicht ziehen, oder „SVG/DXF einfügen“ wählen. Das gewählte Ziel bestimmt die Profilseite. Neue Dateien werden im Block zentriert. Position und Skalierung lassen sich unter „Profileinstellungen“ ändern.</p>
+                <div class="access-placement" id="access-placement" aria-label="Manuelle Drahtpositionierung">
+                    <div class="access-toolbar">
+                        <label>Punkt setzen für<select id="access-side"><option value="both">Beide Seiten parallel</option><option value="xy">XY · linke Stirnfläche</option><option value="uv">UV · rechte Stirnfläche</option></select></label>
+                        <button class="button button-muted" type="button" id="pick-entry" aria-pressed="false">Einfahrt setzen</button>
+                        <button class="button button-muted" type="button" id="pick-exit" aria-pressed="false">Ausfahrt setzen</button>
+                        <button class="button button-muted" type="button" id="cancel-access-pick" hidden>Abbrechen</button>
+                    </div>
+                    <p class="helper" id="access-pick-help" role="status" aria-live="polite">Einfahrt oder Ausfahrt wählen und den Punkt direkt im Modell anklicken.</p>
+                    <p class="helper" id="access-point-summary" aria-live="polite"></p>
+                </div>
+                <canvas id="preview" width="1100" height="650" tabindex="0" role="img" aria-describedby="drop-help access-pick-help workspace-summary placement-feedback" aria-label="Arbeitsraum mit Block, Maßen, Profilen und Drahtweg"></canvas>
             </div>
-            <p class="helper">Datei wählen oder SVG/DXF direkt auf die Ansicht ziehen. Neue Dateien werden im Block zentriert. Position und Skalierung lassen sich unter „Profilimport“ ändern. Die Ansicht aktualisiert sich sofort.</p>
-            <canvas id="preview" width="1100" height="650" tabindex="0" role="img" aria-describedby="workspace-summary placement-feedback" aria-label="Arbeitsraum mit Block, Maßen, Profilen und Drahtweg"></canvas>
             <p id="placement-feedback" class="helper" role="status" aria-live="polite"></p>
             <p class="helper" id="workspace-summary" aria-live="polite"></p>
         <p id="status" role="status" aria-live="polite">Maschinenparameter und Bezugspunkte festlegen, danach Profile laden.</p>
@@ -164,42 +200,38 @@
             <p class="helper">Im Seitenschnitt das Profil ziehen oder bei fokussierter Ansicht mit Pfeiltasten verschieben (1 mm, mit Umschalt 10 mm). Beide Dateizentren bleiben gekoppelt. Rot markiert ungültige Positionen, Grün eine erfolgreiche Geometrieprüfung. Der vollständige heiße Weg mit Ein-/Ausfahrt erscheint nach automatischer Prüfung; Blau gestrichelt zeigt die Kaltanfahrt.</p>
             <p id="coordinates" class="helper"></p><ul id="warnings"></ul>
         </section>
-                <fieldset><legend>Schneidparameter</legend><div class="fields">
+            <section class="panel settings-panel workspace-panel" id="schneidparameter" data-layout-id="cutting" data-layout-width="full">
+                <div class="panel-heading"><h2>Schneidparameter</h2></div><div class="fields">
                     <label>Vorschub F (mm/min, XYUV-Vektor)<input name="feed" type="number" min="0.001" max="1000000" step="any" required></label>
                     <label>Schneidleistung (%)<input name="power" type="number" min="0" max="100" step="any" required></label>
                     <label>Abbrandradius (halbe Schnittbreite)<input name="burn_radius" type="number" min="0" max="100" value="0" step="any" required></label>
                     <label>Korrekturseite<select name="mode"><option value="outer">Außenkontur · nach außen</option><option value="inner">Loch / Innenkontur · nach innen</option><option value="center">Direkt auf Kontur</option><option value="left">Offene Kontur · links</option><option value="right">Offene Kontur · rechts</option></select></label>
-                    <label>Mindestanzahl Liniensequenzen<input name="segments" type="number" value="200" min="4" max="2000" step="1" required></label>
-                </div><p class="helper">Korrespondierende Ecken werden gleichzeitig erreicht. Start/Ende, Laufrichtung und echte Eckfolgen müssen zusammenpassen. SVG-Kreise und SVG-Kurven dürfen unterschiedlich viele Stützpunkte haben; bei DXF zählen nichtkollineare Stützpunkte weiterhin als Ecken. Die endgültige Segmentanzahl berücksichtigt Eckpaare und Kurvenauflösung. Abbrand wird erst nach dem vollständigen Nennprogramm auf die Drahtbahn angewendet. Die Leistung wird linear auf den S-Bereich des Stromreglers abgebildet.</p></fieldset>
-                <fieldset><legend>Werkzeug: Ein- und Ausfahrt / Löcher</legend>
+                </div><p class="helper">Korrespondierende Ecken werden gleichzeitig erreicht. Start/Ende, Laufrichtung und echte Eckfolgen müssen zusammenpassen. SVG-Kreise und SVG-Kurven dürfen unterschiedlich viele Stützpunkte haben; bei DXF zählen nichtkollineare Stützpunkte weiterhin als Ecken. Die benötigte Segmentanzahl wird automatisch aus Ecken und Kurvenstützpunkten beider Profile ermittelt; gerade Abschnitte werden nicht künstlich unterteilt. Abbrand wird erst nach dem vollständigen Nennprogramm auf die Drahtbahn angewendet. Die Leistung wird linear auf den S-Bereich des Stromreglers abgebildet.</p>
+            </section>
+            <section class="panel settings-panel workspace-panel" id="zugang" data-layout-id="access" data-layout-width="full">
+                <div class="panel-heading"><h2>Werkzeug: Ein- und Ausfahrt / Löcher</h2></div>
                     <label class="check"><input type="checkbox" name="auto_access" id="auto-access" checked> Eintritt und Austritt am Blockrand automatisch bestimmen</label>
                     <p class="helper">Wählt kurze gerade Zugänge von oben oder seitlich zum eingestellten Konturstart/-ende, ohne das Bauteil vorzeitig zu durchqueren. Die aufliegende Unterseite ist gesperrt. Kontur und Abbrand müssen in den Block passen. G0 fährt mit ausgeschalteter Heizung zum Einschaltpunkt 10 mm außerhalb der Eintrittsfläche; nach M3/S fährt G1 diese Luftstrecke mit Schnittvorschub zur Rohteilkante und anschließend ins Material. Der nötige Freiraum wird geprüft. Für Innenkonturen manuelle Zugangspunkte verwenden.</p>
                     <label class="check"><input type="checkbox" name="access" id="access"> Manuelle geradlinige Ein- und Ausfahrt verwenden</label>
-                    <p class="helper">Koordinaten im Planungsraum an den beiden Blockstirnflächen. Für einen Export muss der manuelle Startpunkt von außen erreichbar sein; bei weniger als 10 mm Abstand wird davor ein Heizvorlauf ergänzt. Weiter außen liegende Startpunkte bleiben erhalten und schalten entsprechend früher ein. Innere Einfädelpunkte allein ermöglichen keine Kaltanfahrt. Ein-/Austritt unten ist gesperrt. Die Verbindung zur Kontur schneidet mit; Zugänglichkeit selbst prüfen.</p>
-                    <div id="access-fields" class="fields">
-                    {% for phase, title in [('entry', 'Einfahrt'), ('exit', 'Ausfahrt')] %}
+                    <p class="helper">Unter „Arbeitsraum &amp; Drahtweg“ Einfahrt oder Ausfahrt wählen und die Position direkt im Modell anklicken. Beide Drahtenden lassen sich parallel oder auf XY und UV einzeln setzen. Im räumlichen Modell ist die aktive Stirnebene hervorgehoben; im Seitenschnitt wird die sichtbare Ebene verwendet. Die Auswahl aktiviert den manuellen Zugang und schaltet den automatischen Randzugang aus.</p>
+                    <p class="helper">Für einen Export muss der manuelle Startpunkt von außen erreichbar sein; bei weniger als 10 mm Abstand wird davor ein Heizvorlauf ergänzt. Weiter außen liegende Startpunkte bleiben erhalten und schalten entsprechend früher ein. Innere Einfädelpunkte allein ermöglichen keine Kaltanfahrt. Ein-/Austritt unten ist gesperrt. Die Verbindung zur Kontur schneidet mit; Zugänglichkeit selbst prüfen.</p>
+                    <div id="access-fields" hidden>
+                    {% for phase in ['entry', 'exit'] %}
                         {% for axis in ['x','y','u','v'] %}
-                        <label>{{ title }} {{ axis|upper }}<input name="{{ phase }}_{{ axis }}" type="number" step="any" disabled></label>
+                        <input name="{{ phase }}_{{ axis }}" type="hidden" value="" disabled>
                         {% endfor %}
                     {% endfor %}
                     </div>
-                </fieldset>
-                <fieldset><legend>G-Code und Stromregler</legend><div class="fields">
+            </section>
+            <section class="panel settings-panel workspace-panel" id="stromregler" data-layout-id="controller" data-layout-width="full">
+                <div class="panel-heading"><h2>G-Code und Stromregler</h2></div><div class="fields">
                     <label>S-Wert bei 100 % Leistung<input name="s_max" id="s-max" type="number" min="0.001" max="1000000000" step="any"></label>
                 </div><label class="check"><input type="checkbox" name="controller_confirmed" id="controller-confirmed"> Ich habe geprüft, dass meine Steuerung XYUV sowie G0/G1 und G21/G90/G94 unterstützt und dass M3/S die Heizleistung vorgibt und M5 die Heizung ausschaltet.</label>
-                <p class="helper">Jeder Export startet am per Kontaktschalter gesetzten Maschinennullpunkt. M5/G0 führen zum Einschaltpunkt mindestens 10 mm vor Materialeintritt. Danach M3/S und G1 mit Schnittvorschub für Heizvorlauf und Materialschnitt. Es wird keine zusätzliche Aufheizpause eingefügt. Ohne Platz für die Anfahrt bleibt der Export gesperrt; die geometrische Vorschau bleibt verfügbar. Keine Referenzfahrt.</p></fieldset>
+                <p class="helper">Jeder Export startet am per Kontaktschalter gesetzten Maschinennullpunkt. M5/G0 führen zum Einschaltpunkt mindestens 10 mm vor Materialeintritt. Danach M3/S und G1 mit Schnittvorschub für Heizvorlauf und Materialschnitt. Es wird keine zusätzliche Aufheizpause eingefügt. Ohne Platz für die Anfahrt bleibt der Export gesperrt; die geometrische Vorschau bleibt verfügbar. Keine Referenzfahrt.</p>
             </section>
-            <section class="workflow" id="profilimport">
             {% for name, title in [('xy', 'XY · linkes Profil'), ('uv', 'UV · rechtes Profil')] %}
-                <article class="panel import-panel">
+                <section class="panel import-panel workspace-panel" id="{{ 'profilimport' if name == 'xy' else 'profil-uv' }}" data-layout-id="profile-{{ name }}" data-layout-width="half">
                     <div class="panel-heading"><div class="step-number">03</div><h2>{{ title }}</h2></div>
-                    {% if name == 'xy' %}
-                    <label class="check"><input type="checkbox" id="same-profile" aria-describedby="same-profile-help"> Dieses Profil für beide Seiten verwenden</label>
-                    <p class="helper" id="same-profile-help">Datei und Konturauswahl für UV übernehmen. Die Dateizentren bleiben auch bei unterschiedlichen Skalierungen gekoppelt; Start/Ende und Laufrichtung sind je Seite einstellbar.</p>
-                    {% endif %}
-                    <label class="file-field">Eigene SVG- oder DXF-Datei<input type="file" id="file-{{ name }}" accept=".svg,.dxf"></label>
-                    <label>Einheitenlose DXF: mm pro Einheit<input id="unit-{{ name }}" type="number" value="1" min="0.0001" max="10000" step="any"></label>
-                    <p class="panel-footnote">Der Faktor gilt beim nächsten Import ohne DXF-Einheitenangabe. Dateipfade werden nicht geprüft oder gespeichert.</p>
                     <p id="info-{{ name }}" class="import-info">Noch keine Datei geladen.</p>
                     <label>Kontur wählen<select name="{{ name }}_contour" id="contour-{{ name }}" disabled><option value="0">Zuerst Datei laden</option></select></label>
                     <div class="fields">
@@ -210,18 +242,20 @@
                         <label>Ende auf Kontur (%)<input name="{{ name }}_end" type="number" value="100" min="0" max="100" step="any" required></label>
                     </div>
                     <label class="check"><input type="checkbox" name="{{ name }}_reverse"> Laufrichtung umkehren</label>
-                </article>
+                    {% if name == 'uv' %}
+                    <p class="helper">Position = untere linke Ecke der gesamten Datei. Positions- und Skalierungsänderungen führen die andere Seite mit, sodass die Mittelpunkte der Dateiausdehnungen übereinstimmen. Geschlossene Konturen beginnen am importierten Anfang und laufen gegen den Uhrzeigersinn. Start/Ende sind Weganteile nach Richtungswahl; gleiche Werte ergeben eine volle Runde. Ein Auftrag bearbeitet ein gewähltes Konturpaar; Innenkonturen separat planen.</p>
+                    {% endif %}
+                </section>
             {% endfor %}
-            </section>
-            <p class="helper">Position = untere linke Ecke der gesamten Datei. Positions- und Skalierungsänderungen führen die andere Seite mit, sodass die Mittelpunkte der Dateiausdehnungen übereinstimmen. Geschlossene Konturen beginnen am importierten Anfang und laufen gegen den Uhrzeigersinn. Start/Ende sind Weganteile nach Richtungswahl; gleiche Werte ergeben eine volle Runde. Ein Auftrag bearbeitet ein gewähltes Konturpaar; Innenkonturen separat planen.</p>
-            <button class="button button-primary" id="calculate" type="submit">Schneidweg berechnen</button>
-        </form>
-        <section class="panel settings-panel" id="gcode">
+        <section class="panel settings-panel workspace-panel" id="gcode" data-layout-id="export" data-layout-width="full">
             <div class="panel-heading"><div class="step-number">04</div><h2>G-Code-Export</h2></div>
             <p class="helper">Der Download enthält die korrigierte Bahn in absoluten Millimeterkoordinaten. Generisches Steuerungsprofil; vor Maschineneinsatz mit der Hardwaregruppe prüfen.</p>
+            <button class="button button-primary" id="calculate" type="submit">Schneidweg berechnen</button>
             <button type="button" class="button button-primary" id="download" disabled>G-Code herunterladen (.nc)</button>
             <details><summary>G-Code ansehen</summary><pre id="code">Noch kein Export berechnet.</pre></details>
         </section>
+            </div>
+        </form>
         <footer class="page-footer"><span>Version {{ app_version }}</span><span>HotWireCamSoftware · Hochschulprojekt A2</span><span>Lokale Schnittplanung</span></footer>
     </main>
 </div>
