@@ -52,19 +52,30 @@ künstlichen Zwischenpunkte; die Kurvenauflösung des Imports bleibt erhalten
 (Zielabweichung 0,03 mm vor Skalierung, keine garantierte Gesamttoleranz).
 Eine Mindestanzahl muss nicht mehr eingestellt werden.
 
-Manuelle Drahtpunkte werden direkt im Modell gesetzt: „Einfahrt setzen“ oder
-„Ausfahrt setzen“ wählen und die gewünschte Stelle anklicken. Dadurch wird der
-manuelle Zugang aktiviert und die Randautomatik ausgeschaltet. „Beide Seiten
-parallel“ setzt beide Drahtenden mit einem Klick; für unterschiedliche Positionen
-XY und UV einzeln wählen. Im räumlichen Modell ist die aktive Stirnebene markiert,
-bei paralleler Auswahl zunächst XY. Im Seitenschnitt gilt die sichtbare Ebene.
-Das Fadenkreuz zeigt den Punkt und die geplante Drahtlage; nahe Raum- und
-Blockkanten rasten Punkte ein. Escape oder „Abbrechen“ verwirft die laufende Auswahl.
-Alternativ das Fadenkreuz mit Pfeiltasten bewegen (1 mm, mit Umschalt 10 mm) und
-mit Enter setzen. Einfahrt und Ausfahrt müssen auf beiden Seiten gesetzt sein,
-bevor die Planung startet. Die Koordinateneingaben entfallen; die Prüfung von
-Anfahrt, Heizvorlauf und Achswegen bleibt bestehen. Innenpunkte sind weiterhin
-möglich, erlauben ohne freie Kaltanfahrt jedoch keinen Export.
+Die Automatik bestimmt zuerst passende Ein-/Ausfahrten. Deren grüne Kreisgriffe
+(Einfahrt) und violette Rautengriffe (Ausfahrt) lassen sich direkt im Modell ziehen.
+Auch zusammenliegende Punkte haben getrennte Griffe; kurze Verbindungslinien zeigen
+die tatsächliche Position. Alternativ einen Griff oder „Einfahrt versetzen“ /
+„Ausfahrt versetzen“ wählen und eine neue Stelle anklicken. Das Auswählen allein
+ändert die Planung nicht. Erst eine übernommene Bewegung oder Punktwahl schaltet
+auf manuelle Zugänge um; die übrigen vorgeschlagenen Punkte werden beibehalten.
+„Beide Seiten gemeinsam“ verschiebt beide Enden um denselben Betrag und erhält
+eine vorhandene Drahtneigung. Ein Klick setzt beide Enden parallel auf die neue
+Position; für unterschiedliche Positionen XY und UV einzeln wählen.
+
+Im räumlichen Modell wird die aktive Stirnebene markiert; ein Griffklick wählt
+die betreffende XY-/UV-Ebene. Im Seitenschnitt gilt die sichtbare Ebene. Nahe
+Raum- und Blockkanten rasten Punkte ein. Escape oder „Abbrechen“ verwirft die
+Auswahl beziehungsweise die laufende Ziehbewegung. Alternativ das Fadenkreuz ab
+dem vorhandenen Punkt mit Pfeiltasten bewegen (1 mm, mit Umschalt 10 mm) und mit
+Enter setzen. „Automatik wiederherstellen“ verwirft manuelle Anpassungen und
+berechnet neue Vorschläge. Im Automatikmodus folgen diese auch Profiländerungen;
+manuell angepasste Zugänge bleiben bis zur erneuten Automatik an ihren Positionen.
+Ohne Vorschlag, insbesondere für Innenkonturen, können Einfahrt und Ausfahrt
+weiterhin direkt im Modell gesetzt werden. Für die Planung werden dann beide
+Seiten benötigt. Die Koordinateneingaben entfallen; die Prüfung von Anfahrt,
+Heizvorlauf und Achswegen bleibt bestehen. Innenpunkte erlauben ohne freie
+Kaltanfahrt weiterhin keinen Export.
 
 Blocküberschreitungen werden sofort rot markiert. Nach 250 ms Eingabepause
 prüft der Server automatisch die vollständige Geometrie einschließlich Abbrand,

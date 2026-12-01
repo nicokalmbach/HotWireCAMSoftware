@@ -40,7 +40,9 @@ Der Installer überschreibt keine vorhandenen Benutzer, Installationen oder Dien
 | Optionaler Browsertest startet nicht | Microsoft Edge muss am im Testskript angegebenen Standardpfad installiert sein. Bei Browser-/GPU-Sandboxfehlern die manuelle Funktionsprüfung aus INSTALLATION.md verwenden. |
 | Block oder importierte Kontur fehlt in der Sofortansicht | Gültige Maschinen- und Blockmaße eingeben. Für die Profilanzeige werden zusätzlich Position und positive Skalierung benötigt. Die Zielseite beim Direktimport prüfen; UV verwendet bei aktivierter Profilübernahme die XY-Datei. Außen liegende Profile werden mit Hinweis angezeigt. |
 | Einfahrt ist nicht als Weg eingezeichnet | Bei automatischem Randzugang müssen beide Profile und alle Planungsparameter gültig sein. Feedback unter dem Canvas prüfen; nach 250 ms Eingabepause wird neu gerechnet. Für manuelle Zugänge Einfahrt und Ausfahrt auf XY und UV im Modell setzen; die Bestätigung neben dem Modell zeigt fehlende Punkte. Ohne beide Zugangsoptionen beginnt der Weg auf der Kontur. |
-| Klick im Modell verschiebt das Profil statt die Einfahrt | Zuerst „Einfahrt setzen“ oder „Ausfahrt setzen“ wählen. Das aktive Werkzeug ist hervorgehoben, der Zeiger wird zum Fadenkreuz. In der räumlichen Ansicht die markierte XY-/UV-Ebene beachten; „Beide Seiten parallel“ setzt dieselbe Position für beide Drahtenden. Escape beendet die Auswahl. |
+| Klick im Modell verschiebt das Profil statt die Einfahrt | Den grünen Kreisgriff bzw. violetten Rautengriff des automatisch vorgeschlagenen Zugangs greifen und ziehen. Alternativ den Griff oder „Einfahrt versetzen“ / „Ausfahrt versetzen“ wählen, dann eine neue Stelle anklicken. Erst die übernommene Änderung schaltet die Automatik aus. Die aktive XY-/UV-Ebene beachten; Escape verwirft die laufende Änderung. |
+| Ein-/Ausfahrt liegen übereinander | Kreis- und Rautengriff sind versetzt angeordnet und mit dem tatsächlichen Punkt verbunden. Beide lassen sich getrennt ziehen oder über die Versetzen-Schaltflächen auswählen. |
+| Angepasste Zugangspunkte folgen einer Profiländerung nicht | Nach einer manuellen Anpassung bleiben die übernommenen Zugänge fest im Planungsraum. „Automatik wiederherstellen“ berechnet sie neu. Im Automatikmodus werden Vorschläge bei Profiländerungen automatisch ersetzt. |
 | Profil lässt sich nicht ziehen | „Seitenschnitt XY“ oder „Seitenschnitt UV“ wählen und innerhalb der Profilausdehnung ziehen. Im räumlichen Drahtmodell gibt es keine Ziehfunktion. Alternativ Canvas fokussieren und Pfeiltasten verwenden (1 mm, mit Umschalt 10 mm). Beide Dateizentren werden gemeinsam verschoben. |
 | Andere Profilseite ändert ihre Positionsfelder mit | Seit 0.2.2 sind die Mittelpunkte der gesamten Dateiausdehnungen gekoppelt. Verschiedene Skalierungen können deshalb unterschiedliche Werte für die unteren linken Ecken erfordern. Das gilt auch beim Wiederherstellen einer separaten UV-Datei. |
 | Automatik meldet Abbrandbahn außerhalb des Blocks | Kontur und Materialschnitt müssen einschließlich Abbrand im Block bleiben; nur der separate Heizvorlauf liegt in der Luft davor. Profil weiter vom Rand platzieren; mindestens den tatsächlichen Abbrand berücksichtigen, an scharfen Ecken kann der Offset weiter reichen. |
@@ -135,6 +137,10 @@ außerhalb der Sandbox: getrennte XY-/UV- und parallele Auswahl, räumliche
 Rückprojektion und Seitenschnitt, Kantenrasten und gesperrte Unterseite,
 unvollständige Auswahl, Planner-Übernahme, Tastatur und Abbruch. Der Python-Stand
 bleibt bei 60/62 mit denselben zwei bekannten Fehlern. Kein physisches Touchgerät geprüft.
+Die anschließende Chrome-Prüfung der automatischen Vorschläge mit manueller
+Korrektur bestand ebenfalls außerhalb der Sandbox: Ziehgriffe, Erhalt der übrigen
+Vorschläge und der Drahtneigung, Griffklick zum Umsetzen, Pointerabbruch/Escape,
+Automatik-Rückkehr und Profiländerungen. Python weiterhin 60/62, bekannte Fehler unverändert.
 
 Bei ungelösten Problemen die Python-Version, Anwendungsversion, ausgeführten Befehle,
 Fehlermeldung sowie erwartetes und tatsächliches Verhalten notieren. Keine Zugangsdaten

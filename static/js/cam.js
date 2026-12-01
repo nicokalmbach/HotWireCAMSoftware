@@ -51,7 +51,7 @@ const profileFile = document.querySelector('#profile-file');
 const dropzone = document.querySelector('#workspace-dropzone');
 const accessSide = document.querySelector('#access-side');
 const accessPickHelp = document.querySelector('#access-pick-help');
-let accessPick = null;
+let accessPick = null, accessDrag = null, suppressAccessClick = false;
 let separateUVContour = '0';
 const generations = {xy: 0, uv: 0};
 let result = null, revision = 0, playing = false, lastFrame = null, animationFrame = null;
@@ -73,6 +73,11 @@ function planningData() {
 }
 function showResult(dataResult) {
     result = dataResult;
+    if (form.elements.auto_access.checked && result.access_enabled) {
+        for (const [phase, point] of [['entry',result.sections[0]],['exit',result.sections.at(-1)]]) {
+            for (const [i,axis] of [...'xyuv'].entries()) form.elements[phase+'_'+axis].value = point[i];
+        }
+    }
     progress.max = result.program?.moves.length || 1; progress.value = 0;
     progress.disabled = play.disabled = !result.program;
     download.disabled = !result.gcode;
@@ -114,6 +119,10 @@ function invalidate() {
     revision++;
     placementState = 'idle'; placementMessage = '';
     result = null;
+    if (form.elements.auto_access.checked && !form.elements.access.checked) {
+        accessPick = null;
+        document.querySelectorAll('#access-fields input').forEach(input => {input.value = '';});
+    }
     stopPlayback();
     download.disabled = play.disabled = progress.disabled = true;
     play.textContent = 'Abspielen';
@@ -313,58 +322,63 @@ function manualAccessError() {
     return missing.length ? `Bitte im Modell setzen: ${missing.join(', ')}.` : '';
 }
 function accessPlane() {
+    if (accessPick?.plane) return accessPick.plane;
     const view = document.querySelector('#view').value;
     return accessSide.value === 'uv' || (accessSide.value === 'both' && view === 'uv') ? 'uv' : 'xy';
 }
 function updateAccessPlacement() {
     const ready = Boolean(canvas.workspaceTransform?.block);
+    const waitingForProposal = form.elements.auto_access.checked && !form.elements.access.checked
+        && !['entry','exit'].every(phase => ['xy','uv'].every(side => accessPoint(phase,side)))
+        && placementState !== 'invalid';
     if (!ready) accessPick = null;
     for (const phase of ['entry','exit']) {
         const button = document.querySelector('#pick-'+phase);
-        button.disabled = !ready;
-        button.setAttribute('aria-pressed', String(accessPick?.phase === phase));
+        button.disabled = !ready || waitingForProposal;
+        button.setAttribute('aria-pressed', String((accessPick || accessDrag)?.phase === phase));
     }
-    document.querySelector('#cancel-access-pick').hidden = !accessPick;
+    document.querySelector('#cancel-access-pick').hidden = !accessPick && !accessDrag;
+    document.querySelector('#reset-access').disabled = !ready || form.elements.mode.value === 'inner' || (form.elements.auto_access.checked && !accessDrag);
     canvas.classList.toggle('picking-access', Boolean(accessPick));
     const help = !ready ? 'Gültige Maschinen- und Blockmaße eingeben, um Drahtpunkte im Modell zu setzen.'
+        : waitingForProposal ? 'Zuerst Profile und Schnittdaten vervollständigen. Sobald die automatische Planung vorliegt, lassen sich die vorgeschlagenen Punkte ziehen oder versetzen.'
         : accessPick ? `${accessPick.phase === 'entry' ? 'Einfahrt' : 'Ausfahrt'}: auf der markierten ${accessPlane().toUpperCase()}-Ebene klicken${accessSide.value === 'both' ? ' – beide Drahtenden werden parallel gesetzt' : ''}. Pfeiltasten bewegen das Fadenkreuz, Enter setzt den Punkt, Escape bricht ab.`
-        : 'Einfahrt oder Ausfahrt wählen und den Punkt direkt im Modell anklicken.';
+        : accessDrag ? 'Zugangspunkt verschieben. Escape bricht die Änderung ab.'
+        : 'Ein-/Ausfahrt werden automatisch vorgeschlagen. Grüne und violette Griffe ziehen oder anklicken und anschließend einen neuen Punkt im Modell wählen.';
     if (accessPickHelp.textContent !== help) accessPickHelp.textContent = help;
-    const summary = form.elements.access.checked
-        ? [['entry','Einfahrt'],['exit','Ausfahrt']].map(([phase,title]) => `${title}: ${['xy','uv'].map(side => `${side.toUpperCase()} ${accessPoint(phase,side) ? 'gesetzt' : 'offen'}`).join(' · ')}`).join(' | ') : '';
+    const summary = (form.elements.access.checked || form.elements.auto_access.checked)
+        ? `${form.elements.access.checked ? 'Manuell angepasst' : 'Automatik'} · `+[['entry','Einfahrt'],['exit','Ausfahrt']].map(([phase,title]) => `${title}: ${['xy','uv'].map(side => `${side.toUpperCase()} ${accessPoint(phase,side) ? 'gesetzt' : 'offen'}`).join(' · ')}`).join(' | ') : '';
     const summaryElement = document.querySelector('#access-point-summary');
     if (summaryElement.textContent !== summary) summaryElement.textContent = summary;
 }
-function beginAccessPlacement(phase) {
-    if (!canvas.workspaceTransform?.block) return;
-    const previousMode = accessPick?.previousMode || (!form.elements.access.checked
-        ? {auto:form.elements.auto_access.checked} : null);
-    const enableManual = !form.elements.access.checked;
-    accessPick = {phase, point:null, previousMode};
-    form.elements.access.checked = true; form.elements.auto_access.checked = false;
-    updateAccess(); stopPlayback();
-    if (enableManual) invalidate(); else draw();
+function beginAccessPlacement(phase, plane=null) {
+    if (!canvas.workspaceTransform?.block || document.querySelector('#pick-'+phase).disabled) return;
+    if (plane && accessSide.value !== 'both') accessSide.value = plane;
+    accessPick = {phase, point:null, plane};
+    stopPlayback(); draw();
     canvas.scrollIntoView({block:'nearest'}); canvas.focus({preventScroll:true});
 }
 function cancelAccessPlacement() {
-    const previousMode = accessPick?.previousMode;
+    if (accessDrag) {finishAccessDrag(null,true); return;}
     accessPick = null;
-    if (previousMode) {
-        form.elements.access.checked = false; form.elements.auto_access.checked = previousMode.auto;
-        updateAccess(); invalidate();
-    } else draw();
+    draw();
 }
-function placeAccessPoint(point) {
-    if (!accessPick || !point) return;
-    const {room, block} = canvas.workspaceTransform;
+function validAccessPoint(point, transform=canvas.workspaceTransform) {
+    const {room, block} = transform;
     const [x,y] = point;
     if (!point.every(Number.isFinite) || x < -room.width/2 || x > room.width/2 || y < 0 || y > room.height) {
-        statusText.textContent = 'Bitte einen Punkt innerhalb der markierten Maschinenraumebene wählen.'; return;
+        statusText.textContent = 'Bitte einen Punkt innerhalb der markierten Maschinenraumebene wählen.'; return false;
     }
     if (Math.abs(x) <= block.width/2+1e-7 && y <= 1e-7) {
-        statusText.textContent = 'Die aufliegende Unterseite ist gesperrt. Zugang seitlich oder oben wählen.'; return;
+        statusText.textContent = 'Die aufliegende Unterseite ist gesperrt. Zugang seitlich oder oben wählen.'; return false;
     }
+    return true;
+}
+function placeAccessPoint(point) {
+    if (!accessPick || !point || !validAccessPoint(point)) return;
     const phase = accessPick.phase;
+    form.elements.access.checked = true; form.elements.auto_access.checked = false;
+    updateAccess();
     for (const side of accessSide.value === 'both' ? ['xy','uv'] : [accessSide.value]) {
         const axes = side === 'xy' ? ['x','y'] : ['u','v'];
         axes.forEach((axis,i) => {form.elements[phase+'_'+axis].value = point[i];});
@@ -374,14 +388,20 @@ function placeAccessPoint(point) {
 }
 for (const phase of ['entry','exit']) document.querySelector('#pick-'+phase).addEventListener('click', () => beginAccessPlacement(phase));
 document.querySelector('#cancel-access-pick').addEventListener('click', cancelAccessPlacement);
+document.querySelector('#reset-access').addEventListener('click', () => {
+    if (accessDrag) finishAccessDrag(null,true);
+    accessPick = null;
+    form.elements.access.checked = false; form.elements.auto_access.checked = true;
+    updateAccess(); invalidate();
+});
 accessSide.addEventListener('change', () => {
     const view = document.querySelector('#view');
     if (view.value !== 'wire' && accessSide.value !== 'both') view.value = accessSide.value;
-    if (accessPick) accessPick.point = null;
+    if (accessPick) {accessPick.point = null; accessPick.plane = null;}
     draw();
 });
 document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && accessPick) {event.preventDefault(); cancelAccessPlacement();}
+    if (event.key === 'Escape' && (accessPick || accessDrag)) {event.preventDefault(); cancelAccessPlacement();}
 });
 form.addEventListener('change', event => {
     if(event.target.closest('#vorschau, .layout-controls')) return;
@@ -434,7 +454,7 @@ function draw() {
     const visibleProfiles=['xy','uv'].map(name=>liveProfile(name,block)).filter(Boolean);
     const machineZero=room ? ['x','u'].flatMap(axis=>[form.elements['machine_zero_'+axis].value===''?width/2:read('machine_zero_'+axis),0]) : null;
     const access={};
-    if(form.elements.access.checked) for(const phase of ['entry','exit']) {
+    if(form.elements.access.checked || form.elements.auto_access.checked) for(const phase of ['entry','exit']) {
         const values=['x','y','u','v'].map(axis=>read(phase+'_'+axis));
         access[phase]=values;
     }
@@ -444,8 +464,9 @@ function draw() {
         view:document.querySelector('#view').value,
         showNominal:document.querySelector('#show-nominal').checked,
         access,accessEnabled:form.elements.access.checked,
-        accessPick:accessPick ? {...accessPick, side:accessSide.value, plane:accessPlane()} : null,
-        placementState, fixedTransform:dragging?.transform});
+        accessPick:accessPick ? {...accessPick, side:accessSide.value, plane:accessPlane()}
+            : accessDrag ? {phase:accessDrag.phase,plane:accessDrag.plane,point:null} : null,
+        placementState, fixedTransform:dragging?.transform || accessDrag?.transform});
     updateAccessPlacement();
     const outside=block && visibleProfiles.some(p=>p.contours.some(c=>c.some(([x,y])=>x < -bw/2 || x > bw/2 || y < 0 || y > bh)));
     const summary=!room ? 'Maschinenmaße eingeben.' : !block ? 'Arbeitsraum sichtbar. Gültige Blockmaße eingeben.'
@@ -481,9 +502,13 @@ function canvasPoint(event) {
     return [(event.clientX-rect.left)*canvas.width/rect.width, (event.clientY-rect.top)*canvas.height/rect.height];
 }
 function accessCanvasPoint(event) {
-    const transform = canvas.workspaceTransform, {block,room} = transform;
+    const transform = canvas.workspaceTransform, {block} = transform;
     const z = accessPlane() === 'xy' ? block.z0 : block.z1;
     const point = transform.unproject(...canvasPoint(event), z).map(v => Number(v.toFixed(4)));
+    return snapAccessPoint(point, transform);
+}
+function snapAccessPoint(point, transform) {
+    const {block,room} = transform;
     // Kanten trotz Pixelrundung exakt treffen, insbesondere die gesperrte Auflage.
     const edges = [[-room.width/2,-block.width/2,block.width/2,room.width/2], [0,block.height,room.height]];
     return point.map((value,i) => {
@@ -491,8 +516,60 @@ function accessCanvasPoint(event) {
         return Math.abs(nearest-value)*transform.scale <= 4 ? nearest : value;
     });
 }
+function hitAccessHandle(event) {
+    const point = canvasPoint(event), rect = canvas.getBoundingClientRect();
+    const radius = 13*canvas.width/Math.max(1,rect.width);
+    return (canvas.accessHandles || []).map(handle => ({handle, distance:Math.hypot(handle.screen[0]-point[0],handle.screen[1]-point[1])}))
+        .filter(hit => hit.distance <= radius).sort((a,b) => a.distance-b.distance)[0]?.handle;
+}
+function moveAccessDrag(event) {
+    const d = accessDrag;
+    if (!d || event.pointerId !== d.id) return;
+    const p = canvasPoint(event), delta = p.map((v,i) => v-d.pointer[i]);
+    if (!d.changed && Math.hypot(...delta)*canvas.getBoundingClientRect().width/canvas.width < 3) return;
+    const point = snapAccessPoint([d.origin[0]+delta[0]/d.transform.scale,d.origin[1]-delta[1]/d.transform.scale],d.transform);
+    const offset = point.map((v,i) => v-d.origin[i]);
+    const points = d.sides.map(side => ({side, point:d.starts[side].map((v,i) => Number((v+offset[i]).toFixed(4)))}));
+    if (!points.every(({point}) => validAccessPoint(point,d.transform))) return;
+    d.changed = true;
+    form.elements.access.checked = true; form.elements.auto_access.checked = false;
+    updateAccess();
+    for (const {side,point} of points) {
+        const axes = side === 'xy' ? ['x','y'] : ['u','v'];
+        axes.forEach((axis,i) => {form.elements[d.phase+'_'+axis].value = point[i];});
+    }
+    invalidate();
+}
+function finishAccessDrag(event, cancel=false) {
+    const d = accessDrag;
+    if (!d || (event && event.pointerId !== d.id)) return;
+    accessDrag = null; suppressAccessClick = true;
+    canvas.classList.remove('moving','can-move-access');
+    if (canvas.hasPointerCapture(d.id)) canvas.releasePointerCapture(d.id);
+    if (cancel && d.changed) {
+        for (const [name,value] of Object.entries(d.values)) form.elements[name].value = value;
+        form.elements.access.checked = d.manual; form.elements.auto_access.checked = d.auto;
+        updateAccess(); invalidate();
+    } else if (!cancel && !d.changed) beginAccessPlacement(d.phase,d.plane);
+    else draw();
+}
 canvas.addEventListener('pointerdown', event => {
+    suppressAccessClick = false;
     if (accessPick) {canvas.focus({preventScroll:true}); return;}
+    if (event.button !== 0) return;
+    if (accessDrag || dragging) return;
+    const handle = hitAccessHandle(event);
+    if (handle) {
+        if (accessSide.value !== 'both') accessSide.value = handle.side;
+        const starts = Object.fromEntries(['xy','uv'].map(side => [side,accessPoint(handle.phase,side) || handle.point]));
+        accessDrag = {id:event.pointerId,phase:handle.phase,plane:handle.side,origin:handle.point,
+            pointer:canvasPoint(event),starts,sides:accessSide.value === 'both' ? ['xy','uv'] : [handle.side],
+            values:Object.fromEntries([...document.querySelectorAll('#access-fields input')].map(input => [input.name,input.value])),
+            manual:form.elements.access.checked,auto:form.elements.auto_access.checked,
+            transform:canvas.workspaceTransform,changed:false};
+        stopPlayback(); canvas.focus({preventScroll:true});
+        canvas.setPointerCapture(event.pointerId); canvas.classList.add('moving'); event.preventDefault(); draw(); return;
+    }
     if (event.button !== 0 || document.querySelector('#view').value === 'wire') return;
     const name = document.querySelector('#view').value, size = profileSize(name);
     const transform = canvas.workspaceTransform;
@@ -507,10 +584,12 @@ canvas.addEventListener('pointerdown', event => {
     canvas.setPointerCapture(event.pointerId); canvas.classList.add('moving'); event.preventDefault();
 });
 canvas.addEventListener('pointermove', event => {
+    if (accessDrag) {moveAccessDrag(event); return;}
     if (accessPick && canvas.workspaceTransform?.block) {
         accessPick.point = accessCanvasPoint(event);
         draw(); return;
     }
+    canvas.classList.toggle('can-move-access', Boolean(hitAccessHandle(event)));
     if (!dragging || event.pointerId !== dragging.id) return;
     const [x,y] = canvasPoint(event), d = dragging;
     form.elements[d.name+'_x'].value = (d.left+(x-d.start[0])/d.transform.scale).toFixed(4);
@@ -526,8 +605,15 @@ function finishDrag(event) {
 canvas.addEventListener('pointerup', finishDrag);
 canvas.addEventListener('pointercancel', finishDrag);
 canvas.addEventListener('lostpointercapture', finishDrag);
-canvas.addEventListener('pointerleave', () => {if (accessPick) {accessPick.point = null; draw();}});
+canvas.addEventListener('pointerup', event => finishAccessDrag(event));
+canvas.addEventListener('pointercancel', event => finishAccessDrag(event,true));
+canvas.addEventListener('lostpointercapture', event => finishAccessDrag(event,true));
+canvas.addEventListener('pointerleave', () => {
+    canvas.classList.remove('can-move-access');
+    if (accessPick) {accessPick.point = null; draw();}
+});
 canvas.addEventListener('click', event => {
+    if (suppressAccessClick) {suppressAccessClick = false; return;}
     if (!accessPick || event.button !== 0 || !canvas.workspaceTransform?.block) return;
     placeAccessPoint(accessCanvasPoint(event));
 });
@@ -537,12 +623,12 @@ canvas.addEventListener('keydown', event => {
         const {room, block} = canvas.workspaceTransform;
         if (directions[event.key]) {
             event.preventDefault();
-            const point = accessPick.point || [0, block.height/2];
+            const point = accessPick.point || accessPoint(accessPick.phase,accessPlane()) || [0, block.height/2];
             accessPick.point = point.map((v,i) => Math.max(i ? 0 : -room.width/2,
                 Math.min(i ? room.height : room.width/2, v+directions[event.key][i]*(event.shiftKey ? 10 : 1))));
             draw();
         } else if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault(); placeAccessPoint(accessPick.point || [0, block.height/2]);
+            event.preventDefault(); placeAccessPoint(accessPick.point || accessPoint(accessPick.phase,accessPlane()) || [0, block.height/2]);
         }
         return;
     }
@@ -556,7 +642,7 @@ progress.addEventListener('input', () => {lastFrame=null;draw();});
 document.querySelector('#view').addEventListener('change', () => {
     const view = document.querySelector('#view').value;
     if (view !== 'wire' && accessSide.value !== 'both') accessSide.value = view;
-    if (accessPick) accessPick.point = null;
+    if (accessPick) {accessPick.point = null; accessPick.plane = null;}
     draw();
 });
 document.querySelector('#show-nominal').addEventListener('change', draw);
@@ -587,6 +673,7 @@ download.addEventListener('click', () => {
     setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 document.querySelector('#demo').addEventListener('click', () => {
+    if (accessDrag) finishAccessDrag(null,true);
     accessPick = null;
     document.querySelectorAll('#access-fields input').forEach(input => {input.value = '';});
     invalidate(); form.reset();

@@ -276,8 +276,9 @@ document.querySelector('iframe').onload = async function() {
         if(!d.querySelector('#download').disabled || !d.querySelector('#warnings').textContent.includes('Keine freie Kaltanfahrt')) throw new Error('Innerer Einfädelpunkt wird als G0-Zugang exportiert');
         if(!drawnLabels.some(text=>text.includes('Einfahrt')) || !drawnLabels.some(text=>text.includes('Ausfahrt'))) throw new Error('Ein-/Ausfahrt nicht markiert');
         await checkAccessPlacement(this);
+        await checkAutomaticAccess(this);
         if(failures.length) throw new Error(failures.join(';'));
-        output.textContent='PASS: Manuelle Ein-/Ausfahrt per Modellklick auf XY/UV oder parallel, Seitenschnitte, Tastatur, Abbruch, Punktprüfung und Planner-Übernahme; zentraler Import, automatische Segmentierung, Layout, Heizvorlauf und G-Code-Rückprüfung';
+        output.textContent='PASS: Automatische Ein-/Ausfahrt als Ausgangslage, Griffe ziehen oder per Klick versetzen, übrige Punkte erhalten, gemeinsame/getrennte XY-/UV-Bearbeitung, Automatik wiederherstellen, Abbruch und Profiländerungen; bestehende Import-/Layout-/CAM-Prüfungen';
     } catch(error) { output.textContent='FAIL: '+error.message+' | '+d.querySelector('#status').textContent; }
 };
 </script></body></html>'''

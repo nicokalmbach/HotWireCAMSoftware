@@ -5,6 +5,8 @@ function drawWorkspace(canvas, scene) {
     const ctx = canvas.getContext('2d');
     const {room, block, profiles, result, view, step, showNominal, access} = scene;
     canvas.workspaceTransform = null;
+    canvas.accessHandles = [];
+    canvas.classList.remove('has-access-handles');
     canvas.classList.toggle('can-move', view !== 'wire');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle='#101923';ctx.fillRect(0,0,canvas.width,canvas.height);
@@ -101,6 +103,34 @@ function drawWorkspace(canvas, scene) {
     }
     label('Planungsraum: X/U = 0 · Y/V = 0',project(0,0,0));
     const visible=name=>spatial || view===name;
+    function drawAccessHandles() {
+        if (!block) return;
+        const factor = Math.max(1,canvas.width/Math.max(1,canvas.getBoundingClientRect().width));
+        for (const [phase,color,direction] of [['entry','#79db98',-1],['exit','#dca2eb',1]]) {
+            const points = access?.[phase];
+            if (!points) continue;
+            for (const [side,offset,z] of [['xy',0,block.z0],['uv',2,block.z1]]) {
+                const point = points.slice(offset,offset+2);
+                if (!visible(side) || !point.every(Number.isFinite)) continue;
+                const anchor = project(...point,z);
+                const screen = [anchor[0]+direction*12*factor,anchor[1]+direction*10*factor];
+                stroke([anchor,screen],color,false,1.5);
+                ctx.beginPath(); ctx.fillStyle='#101923'; ctx.strokeStyle=color; ctx.lineWidth=2;
+                if (phase === 'entry') ctx.arc(...screen,7*factor,0,Math.PI*2);
+                else {
+                    const r = 8*factor;
+                    ctx.moveTo(screen[0],screen[1]-r);ctx.lineTo(screen[0]+r,screen[1]);
+                    ctx.lineTo(screen[0],screen[1]+r);ctx.lineTo(screen[0]-r,screen[1]);ctx.closePath();
+                }
+                ctx.fill();ctx.stroke();
+                marker(anchor,'',color);
+                label(`${phase==='entry'?'Start / Einfahrt':'Ende / Ausfahrt'} ${side.toUpperCase()}${result?'':' · Entwurf'}`,
+                    [screen[0],screen[1]+direction*18*factor],color);
+                canvas.accessHandles.push({phase,side,point,screen});
+            }
+        }
+        canvas.classList.toggle('has-access-handles',canvas.accessHandles.length > 0);
+    }
     const machineZero=result?.machine_zero || scene.machineZero;
     if (machineZero?.every(Number.isFinite)) {
         for(const [name,offset,z] of [['xy',0,0],['uv',2,span]]) if(visible(name)) {
@@ -121,9 +151,6 @@ function drawWorkspace(canvas, scene) {
     // Vor der Berechnung sind nur Zugangspunkte sichtbar, keine vermeintlich gültige Schnittbahn.
     if(!result && block) for(const phase of ['entry','exit']) {
         const p=access?.[phase]; if(!p) continue;
-        for(const [name,offset,z] of [['xy',0,block.z0],['uv',2,block.z1]]) if(visible(name)) {
-            if (p.slice(offset,offset+2).every(Number.isFinite)) marker(project(p[offset],p[offset+1],z),`${phase==='entry'?'Einfahrt':'Ausfahrt'} ${name.toUpperCase()} · Entwurf`,phase==='entry'?'#79db98':'#dca2eb');
-        }
         if (spatial && p.every(Number.isFinite)) stroke([project(p[0],p[1],block.z0),project(p[2],p[3],block.z1)],phase==='entry'?'#79db98':'#dca2eb',true,2);
     }
     const pick = scene.accessPick;
@@ -147,7 +174,7 @@ function drawWorkspace(canvas, scene) {
             }
         }
     }
-    if(!result) {flushLabels();return;}
+    if(!result) {drawAccessHandles();flushLabels();return;}
     const {z_xy:z0,z_uv:z1}=result.room;
     const count=result.sections.length;
     const accessEnabled=result.access_enabled;
@@ -182,8 +209,10 @@ function drawWorkspace(canvas, scene) {
         }
         const start=result.sections[0],end=result.sections.at(-1);
         const sameEnd=Math.hypot(start[offset]-end[offset],start[offset+1]-end[offset+1])<=1e-6;
-        marker(project(start[offset],start[offset+1],z),`${sameEnd?(accessEnabled?'Start / Ende · Ein-/Ausfahrt':'Start + Ende'):(accessEnabled?'Start / Einfahrt':'Konturstart')} ${name.toUpperCase()}`,'#79db98');
-        if(!sameEnd) marker(project(end[offset],end[offset+1],z),`Ende / ${accessEnabled?'Ausfahrt':'Konturende'} ${name.toUpperCase()}`,'#dca2eb');
+        if (!accessEnabled) {
+            marker(project(start[offset],start[offset+1],z),`${sameEnd?'Start + Ende':'Konturstart'} ${name.toUpperCase()}`,'#79db98');
+            if(!sameEnd) marker(project(end[offset],end[offset+1],z),`Konturende ${name.toUpperCase()}`,'#dca2eb');
+        }
         const p=scene.playback?.sections;
         if(p) marker(project(p[offset],p[offset+1],z),'',scene.playback.heated?'#ff9650':'#8bbbe8');
     }
@@ -193,5 +222,5 @@ function drawWorkspace(canvas, scene) {
         const p=scene.playback?.axes;
         if(p) stroke([project(p[0],p[1],0),project(p[2],p[3],span)],scene.playback.heated?'#ff9650':'#8bbbe8',false,3);
     }
-    flushLabels();
+    drawAccessHandles();flushLabels();
 }

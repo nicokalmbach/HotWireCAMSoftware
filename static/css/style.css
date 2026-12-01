@@ -56,6 +56,8 @@ legend { color: var(--accent); font-size: 13px; padding: 0 8px; }
 .button.icon-button { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-width: 44px; padding: 9px; }
 .icon-button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 #preview.can-move { cursor: grab; touch-action: none; }
+#preview.has-access-handles { touch-action: none; }
+#preview.can-move-access { cursor: grab; }
 #preview.moving { cursor: grabbing; }
 #preview.picking-access { cursor: crosshair; touch-action: none; outline: 2px solid var(--teal); outline-offset: 2px; }
 .access-placement { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 12px; }

@@ -88,12 +88,14 @@ python app.py
    Block. Bei Bedarf tatsächliche positive Schalterlagen X/U eintragen;
    leere Felder verwenden +Raumbreite/2. „Schneidweg berechnen“ prüft sofort.
    Start/Ende, Schieberegler und Wiedergabe ausprobieren. Für manuelle Zugänge
-   unter „Arbeitsraum & Drahtweg“ „Einfahrt setzen“ und „Ausfahrt setzen“ wählen
-   und die Punkte direkt im Modell anklicken. Standardmäßig werden beide Seiten
-   parallel gesetzt; XY/UV können auch einzeln gewählt werden. Markierte Ebene,
-   Fadenkreuz, Punktebestätigung und Abbruch mit Escape prüfen. Die Blockunterseite
-   darf nicht übernommen werden. Die Auswahl schaltet den automatischen Zugang aus;
-   erst mit Einfahrt und Ausfahrt für beide Seiten wird neu geplant.
+   die automatisch vorgeschlagenen grünen/violetten Griffe unter „Arbeitsraum &
+   Drahtweg“ direkt ziehen oder per Griffklick bzw. „Einfahrt versetzen“ /
+   „Ausfahrt versetzen“ eine neue Stelle im Modell anklicken. Erst die Änderung
+   schaltet auf manuelle Zugänge um; unveränderte Vorschläge müssen erhalten bleiben.
+   Gemeinsames Ziehen und getrennte XY-/UV-Bearbeitung, markierte Ebene sowie
+   Abbruch mit Escape prüfen. Die Blockunterseite darf nicht übernommen werden.
+   „Automatik wiederherstellen“ muss neue Vorschläge berechnen. Ohne automatischen
+   Vorschlag für Innenkonturen Einfahrt/Ausfahrt auf beiden Seiten setzen.
    Während Ein-/Ausfahrt muss die Zustandszeile G1 und Heizung EIN (M3) anzeigen;
    der orange Draht muss auch innerhalb dieses Satzes kontinuierlich fahren.
    G1-Wiedergabe 1×/10×/50× prüfen. Die Zeit wird aus ausgegebenem F ermittelt;
@@ -180,6 +182,10 @@ Die Browserprüfung umfasst außerdem manuelle Drahtpunkte per Modellklick auf
 XY/UV und parallel, Rückprojektion im räumlichen Modell und Seitenschnitt,
 Tastaturauswahl/Abbruch, Kantenrasten, gesperrte Unterseite und Raumgrenzen,
 fehlende Punkte ohne Planungsanfrage sowie die Übernahme in den berechneten Weg.
+Zusätzlich geprüft werden automatische Ausgangspunkte, getrennt greifbare
+Ein-/Ausfahrt, Ziehen im räumlichen Modell und Seitenschnitt, Erhalt des anderen
+Zugangs und der Drahtneigung, Griffklick mit anschließender Punktwahl,
+Pointerabbruch/Escape, Rückkehr zur Automatik und neue Vorschläge nach Profiländerung.
 Browser-Sandboxrestriktionen können ihren Start verhindern.
 Dann die oben beschriebenen Schritte manuell im Browser prüfen.
 

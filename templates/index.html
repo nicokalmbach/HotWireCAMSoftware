@@ -181,12 +181,13 @@
                 <p class="helper" id="drop-help">SVG-/DXF-Datei hierher oder auf die Ansicht ziehen, oder „SVG/DXF einfügen“ wählen. Das gewählte Ziel bestimmt die Profilseite. Neue Dateien werden im Block zentriert. Position und Skalierung lassen sich unter „Profileinstellungen“ ändern.</p>
                 <div class="access-placement" id="access-placement" aria-label="Manuelle Drahtpositionierung">
                     <div class="access-toolbar">
-                        <label>Punkt setzen für<select id="access-side"><option value="both">Beide Seiten parallel</option><option value="xy">XY · linke Stirnfläche</option><option value="uv">UV · rechte Stirnfläche</option></select></label>
-                        <button class="button button-muted" type="button" id="pick-entry" aria-pressed="false">Einfahrt setzen</button>
-                        <button class="button button-muted" type="button" id="pick-exit" aria-pressed="false">Ausfahrt setzen</button>
+                        <label>Bearbeiten für<select id="access-side"><option value="both">Beide Seiten gemeinsam</option><option value="xy">XY · linke Stirnfläche</option><option value="uv">UV · rechte Stirnfläche</option></select></label>
+                        <button class="button button-muted" type="button" id="pick-entry" aria-pressed="false">Einfahrt versetzen</button>
+                        <button class="button button-muted" type="button" id="pick-exit" aria-pressed="false">Ausfahrt versetzen</button>
+                        <button class="button button-muted" type="button" id="reset-access">Automatik wiederherstellen</button>
                         <button class="button button-muted" type="button" id="cancel-access-pick" hidden>Abbrechen</button>
                     </div>
-                    <p class="helper" id="access-pick-help" role="status" aria-live="polite">Einfahrt oder Ausfahrt wählen und den Punkt direkt im Modell anklicken.</p>
+                    <p class="helper" id="access-pick-help" role="status" aria-live="polite">Ein-/Ausfahrt werden automatisch vorgeschlagen. Grüne und violette Griffe ziehen oder anklicken und anschließend einen neuen Punkt im Modell wählen.</p>
                     <p class="helper" id="access-point-summary" aria-live="polite"></p>
                 </div>
                 <canvas id="preview" width="1100" height="650" tabindex="0" role="img" aria-describedby="drop-help access-pick-help workspace-summary placement-feedback" aria-label="Arbeitsraum mit Block, Maßen, Profilen und Drahtweg"></canvas>
@@ -213,7 +214,7 @@
                     <label class="check"><input type="checkbox" name="auto_access" id="auto-access" checked> Eintritt und Austritt am Blockrand automatisch bestimmen</label>
                     <p class="helper">Wählt kurze gerade Zugänge von oben oder seitlich zum eingestellten Konturstart/-ende, ohne das Bauteil vorzeitig zu durchqueren. Die aufliegende Unterseite ist gesperrt. Kontur und Abbrand müssen in den Block passen. G0 fährt mit ausgeschalteter Heizung zum Einschaltpunkt 10 mm außerhalb der Eintrittsfläche; nach M3/S fährt G1 diese Luftstrecke mit Schnittvorschub zur Rohteilkante und anschließend ins Material. Der nötige Freiraum wird geprüft. Für Innenkonturen manuelle Zugangspunkte verwenden.</p>
                     <label class="check"><input type="checkbox" name="access" id="access"> Manuelle geradlinige Ein- und Ausfahrt verwenden</label>
-                    <p class="helper">Unter „Arbeitsraum &amp; Drahtweg“ Einfahrt oder Ausfahrt wählen und die Position direkt im Modell anklicken. Beide Drahtenden lassen sich parallel oder auf XY und UV einzeln setzen. Im räumlichen Modell ist die aktive Stirnebene hervorgehoben; im Seitenschnitt wird die sichtbare Ebene verwendet. Die Auswahl aktiviert den manuellen Zugang und schaltet den automatischen Randzugang aus.</p>
+                    <p class="helper">Zuerst bestimmt die Automatik passende Ein-/Ausfahrten. Zum Anpassen die grünen oder violetten Griffe im Modell ziehen, oder einen Griff bzw. „Einfahrt versetzen“ / „Ausfahrt versetzen“ wählen und eine neue Stelle anklicken. Erst die übernommene Änderung aktiviert den manuellen Zugang; die übrigen vorgeschlagenen Punkte bleiben erhalten. Beide Drahtenden lassen sich gemeinsam oder auf XY und UV einzeln bearbeiten. „Automatik wiederherstellen“ berechnet neue Vorschläge. Für Innenkonturen ohne automatischen Vorschlag die Punkte direkt im Modell setzen.</p>
                     <p class="helper">Für einen Export muss der manuelle Startpunkt von außen erreichbar sein; bei weniger als 10 mm Abstand wird davor ein Heizvorlauf ergänzt. Weiter außen liegende Startpunkte bleiben erhalten und schalten entsprechend früher ein. Innere Einfädelpunkte allein ermöglichen keine Kaltanfahrt. Ein-/Austritt unten ist gesperrt. Die Verbindung zur Kontur schneidet mit; Zugänglichkeit selbst prüfen.</p>
                     <div id="access-fields" hidden>
                     {% for phase in ['entry', 'exit'] %}

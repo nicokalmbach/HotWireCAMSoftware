@@ -90,9 +90,11 @@ Grundlage für die geplante Maschinenanbindung:
   keine einstellbare Mindestanzahl oder künstliche Unterteilung gerader Abschnitte.
 - Nennprogramm vor Abbrandkorrektur; Außen-/Innenoffsets und offene Links-/Rechtswege.
 - Innenkonturen mit gerader Ein-/Ausfahrt und benutzerdefiniertem Zugangspunkt.
-  Manuelle Ein-/Ausfahrtspunkte direkt im Modell anklicken, auf XY/UV einzeln
-  oder parallel. Aktive Ebene, Fadenkreuz und Drahtlage sichtbar; Tastaturauswahl,
-  Abbruch und Kantenrasten, keine sichtbaren Koordinatenfelder für Zugangspunkte.
+  Automatische Ein-/Ausfahrtspunkte direkt am Griff ziehen oder per Klick
+  versetzen, auf XY/UV einzeln oder gemeinsam; unveränderte Vorschläge erhalten.
+  Aktive Ebene, Fadenkreuz und Drahtlage sichtbar; Tastaturauswahl, Abbruch,
+  Kantenrasten und Rückkehr zur Automatik. Ohne Vorschlag freie Punktwahl,
+  keine sichtbaren Koordinatenfelder für Zugangspunkte.
 - Automatische kurze Randzugänge zu den eingestellten Start-/Endpunkten,
   ohne Durchquerung des Bauteilinneren in 21 geprüften Querschnitten; vollständiger
   Materialschnitt einschließlich Abbrand im Block. Ein-/Austritt oben oder seitlich;

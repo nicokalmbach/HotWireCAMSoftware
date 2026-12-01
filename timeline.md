@@ -22,9 +22,16 @@ Projektstand; ein GitHub-Release oder Tag ist dadurch nicht automatisch erstellt
   einzeln; räumliche Rückprojektion auf die markierte Stirnebene und Auswahl
   im Seitenschnitt umgesetzt. Fadenkreuz, geplante Drahtlage und Punktstatus
   angezeigt. Kantenrasten, Tastatur (Pfeile/Enter), Escape/Abbrechen ergänzt.
-  Auswahl aktiviert manuellen Zugang und schaltet Automatik aus; unvollständige
+  Übernommene Änderung aktiviert manuellen Zugang und schaltet Automatik aus; unvollständige
   Punkte verhindern Planungsanfragen. Unterkante und Raumgrenzen vor Übernahme
   geprüft, bestehende Serverprüfung/Heizvorlauf unverändert weiterverwendet.
+- Automatische Vorschläge als Ausgangslage der Modellbearbeitung beibehalten.
+  Beide Zugänge vor einer Korrektur übernommen; unveränderte Punkte müssen nicht
+  erneut angelegt werden. Kreis-/Rautengriffe mit Verbindung zum tatsächlichen
+  Punkt für Ziehen und Griffklick ergänzt, auch für zusammenliegende Zugänge.
+  Erst übernommene Bewegungen schalten auf manuell; gemeinsame Verschiebung
+  erhält die Drahtneigung. Escape/Pointerabbruch stellt Punkte und Modus wieder
+  her. Rückkehr zur Automatik und neue Vorschläge nach Profiländerungen ergänzt.
 - Einstellbare Mindestsegmentzahl aus Oberfläche und Planungslogik entfernt.
   Gemeinsame Bahn nur aus Eckpaaren und den relativen Wegpositionen aller
   Kurvenstützpunkte aufgebaut, einschließlich Abbrandbahn. Gerade Abschnitte
@@ -46,6 +53,10 @@ Projektstand; ein GitHub-Release oder Tag ist dadurch nicht automatisch erstellt
   Anfrage, Übernahme in den berechneten Drahtweg, Tastatur/Abbruch, unveränderte
   Profilpositionen, Demo-Reset und mobile Darstellung. Python erneut 60/62
   mit denselben bekannten Fehlern. Kein physisches Touchgerät geprüft.
+  Erweiterter Chrome-Test für automatische Ausgangspunkte, Ziehen und Griffklick,
+  erhaltene Gegenpunkte/Drahtneigung, Automatik-Rückkehr, Pointerabbruch/Escape
+  und Aktualisierung nach Profiländerungen außerhalb der Sandbox bestanden.
+  Python unverändert 60/62 mit denselben bekannten Fehlern.
 
 ## 0.2.6
 

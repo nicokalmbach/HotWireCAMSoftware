@@ -9,6 +9,15 @@ keinen Versionswechsel.
 
 ### 0.2.7
 
+- Automatische Ein-/Ausfahrten als Ausgangslage beibehalten und direkt greifbar
+  gemacht: Kreis-/Rautengriffe ziehen oder per Griffklick beziehungsweise
+  Versetzen-Schaltfläche an anderer Stelle positionieren. Erst die übernommene
+  Änderung aktiviert manuelle Zugänge; unveränderte Vorschläge bleiben erhalten.
+  Gemeinsames Ziehen erhält eine vorhandene Drahtneigung. Abbruch stellt Punkte
+  und Modus wieder her; „Automatik wiederherstellen“ berechnet neue Vorschläge.
+  Erweiterte Chrome-Prüfung für Vorschläge, Ziehen, Gegenpunkte, Abbruch,
+  Rücksetzen und Profiländerungen bestanden; Python weiterhin 60/62 mit den
+  zwei bekannten Geometriefehlern. Keine Hardwareprüfung.
 - Dateiimport ausschließlich bei „Arbeitsraum & Drahtweg“ gebündelt: ein
   Dateiauswahldialog mit XY-/UV-Ziel, dort auch Profilübernahme und gemeinsamer
   Faktor für einheitenlose DXF. Die Profilkarten enthalten nur noch Profilwerte

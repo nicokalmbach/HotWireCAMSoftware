@@ -360,8 +360,18 @@ außerhalb der Ansicht; Pfeiltasten bieten 1-mm-, mit Umschalt 10-mm-Schritte.
 
 Manuelle Ein-/Ausfahrtspunkte werden in derselben Canvas-Ansicht ausgewählt.
 `cam.js` verwaltet Auswahlphase, XY-/UV-/Parallelauswahl und Fadenkreuz.
-Die beiden Setzen-Schaltflächen aktivieren bei Bedarf `access` und deaktivieren
-`auto_access`. Sichtbare Koordinatenfelder gibt es nicht mehr; acht verborgene
+Standardmäßig bleibt `auto_access` aktiv. `showResult()` übernimmt die automatisch
+berechneten ersten/letzten `sections` in die verborgenen Zugangsfelder; diese
+werden während der Automatik nicht an den Planner gesendet. Bei Profil- oder
+Parameteränderungen werden alte Vorschläge sofort entfernt und nach erfolgreicher
+Neuberechnung ersetzt. Solange ein automatischer Vorschlag noch aussteht, ist
+die Bearbeitung gesperrt. Bei abgewiesener Automatik bleibt freie Punktwahl möglich.
+Die Versetzen-Schaltflächen und ein Griffklick öffnen zunächst nur die Auswahl.
+Erst eine übernommene Punktänderung aktiviert `access` und deaktiviert `auto_access`.
+Unveränderte Zugänge werden dabei aus dem aktuellen Vorschlag übernommen;
+manuelle Zugänge bleiben bis zum Zurücksetzen fest im Planungsraum verankert.
+„Automatik wiederherstellen“ verwirft die Anpassungen und plant neu.
+Sichtbare Koordinatenfelder gibt es nicht mehr; acht verborgene
 Formularfelder halten die numerischen `entry_x/y/u/v`- und `exit_x/y/u/v`-Werte
 für die unveränderte Planungs-API. Unvollständige Auswahl verhindert sowohl die
 Live-Anfrage als auch manuelles Berechnen; einzelne bereits gesetzte Punkte
@@ -371,19 +381,31 @@ werden trotzdem als Entwurf angezeigt.
 bereit. Im räumlichen Modell wird auf die explizit gewählte Blockstirnebene
 `z0` oder `z1` zurückprojiziert; die Projektion `[x + 0,65z, -y + 0,25z]`
 wird bei festem z invertiert. Die aktive Raum-/Blockebene ist hervorgehoben.
-Parallelauswahl verwendet dieselbe Position auf beiden Seiten, standardmäßig
-die XY-Ebene; im UV-Seitenschnitt die UV-Ebene. Bei einer einzelnen Seite folgt
+Gemeinsame Klickauswahl verwendet dieselbe Position auf beiden Seiten, standardmäßig
+die XY-Ebene; ein Griffklick wählt dessen Ebene, im UV-Seitenschnitt die UV-Ebene.
+Gemeinsames Ziehen verschiebt beide vorhandenen Endpunkte um dieselbe Differenz
+und erhält damit eine eventuelle Drahtneigung. Bei einer einzelnen Seite folgt
 der Seitenschnitt der Auswahl und umgekehrt. Nah an Raum- oder Blockkanten
 (vier interne Canvaspixel) rasten Klickpunkte auf die exakte Kante ein.
 Außerhalb des Maschinenraums oder auf der aufliegenden Blockunterkante wird
 kein Punkt übernommen. Innenpunkte sind für manuelle Einfädelentwürfe weiterhin
 zulässig; die Serverprüfung entscheidet über Export und Wiedergabe.
 
+Kreis-/Rautengriffe mit Verbindung zum tatsächlichen Zugangspunkt sind auch bei
+zusammenliegender Ein-/Ausfahrt getrennt greifbar. `canvas.accessHandles` enthält
+Phase, Seite, Weltpunkt und Bildschirmposition für den Treffertest; Griffe und
+Trefferradius berücksichtigen die CSS-Größe des Canvas. Punktgriffe haben Vorrang
+vor Profilziehen. Pointer Capture hält die Geste außerhalb des Canvas. Die
+Bewegungsdifferenz wird vom tatsächlichen Anfangspunkt aus berechnet, sodass
+der versetzte Griff keinen Positionssprung erzeugt. Erst ab drei CSS-Pixeln
+Bewegung wird eine Änderung übernommen. Escape, Pointerabbruch und Captureverlust
+stellen Punkte und Modus vom Beginn der Geste wieder her. Ein Griffklick ohne
+Bewegung öffnet die Auswahl zum anschließenden Umsetzen und verändert keine Daten.
+
 Während der Auswahl haben Punktklicks und Pfeiltasten Vorrang vor Profilziehen
-und Profilverschiebung. Enter/Leertaste setzt das Fadenkreuz, Escape oder
-„Abbrechen“ übernimmt keinen Vorschaupunkt. Wurde erst durch das Werkzeug vom
-Automatikmodus in den manuellen Modus gewechselt, stellt Abbrechen den vorherigen
-Modus wieder her. Übernommene Punkte invalidieren alte Ergebnisse über denselben
+und Profilverschiebung. Die Tastatur beginnt am vorhandenen Zugangspunkt.
+Enter/Leertaste setzt das Fadenkreuz, Escape oder „Abbrechen“ übernimmt keinen
+Vorschaupunkt. Übernommene Punkte invalidieren alte Ergebnisse über denselben
 Revisionsschutz wie andere Auftragsänderungen. Der Demoauftrag löscht die
 verborgenen Punkte ausdrücklich, da der Wert eines Hidden-Inputs auch dessen
 Resetwert verändert. Die Modellansicht speichert keine Punkte im Browserspeicher.
