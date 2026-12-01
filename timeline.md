@@ -5,6 +5,37 @@ Für jede neue Version einen eigenen Eintrag mit den tatsächlich durchgeführte
 selben Arbeitsschritt aktualisieren. Eine Versionsnummer dokumentiert den
 Projektstand; ein GitHub-Release oder Tag ist dadurch nicht automatisch erstellt.
 
+## 0.2.8
+
+- Geometrische Verschachtelung unabhängig von Füllung, Richtung und Teilpfadfolge
+  ergänzt. Enthaltene Konturen rekursiv zwischen XY/UV nach relativer Lage zuordnen;
+  mehrere Löcher und Inseln gemeinsam mit der gewählten Außenkontur schneiden.
+- Vollständige Nenn-/Abbrandumläufe und kurze direkte Verbindungsschlitze planen.
+  Jeden Schlitz exakt zurückfahren, Korrekturseite je Verschachtelung wechseln.
+  Umläufe, Topologie, Verbindungen und Achsprojektion prüfen; gesamte G1-Bahn
+  über den bestehenden Postprozessor ausgeben und rückprüfen.
+- Lochverbindungen in der Vorschau markieren, Übergangsgriffe räumlich und im
+  Seitenschnitt ziehen sowie beide Übergänge per Regler/Tastatur verschieben.
+  Laufende Änderungen abbrechbar, Automatik wiederherstellbar; ungültige
+  Anpassungen sperren Export/Programm und bleiben weiter bearbeitbar.
+- Standardmäßig gemeinsame Lochplanung; Einzelkontur und Teilschnitt über die
+  Lochoption wählbar. Konturrollen und große Außenkontur beim Import auswählen.
+  Das Ringprofil mit 200 mm Außendurchmesser und 100 mm Loch als Beispiel ergänzt.
+- Version und betroffene Dokumentation auf 0.2.8 angehoben; keine zusätzlichen
+  Abhängigkeiten. Kein Release oder Tag angelegt.
+- Prüfung: vor Änderung 60/62, danach 78/80 Python-Tests erfolgreich, darunter
+  alle 18 neuen Prüfungen. Ringimport bis G-Code, entgegengesetzte Offsets,
+  manueller identischer Hin-/Rückweg, mehrere und verschachtelte Konturen,
+  DXF-Ring, Eckstart ohne SVG-Daten und ungültige Topologien geprüft.
+  Die bestehenden Fehler `test_partial_contour_start_end` und
+  `test_crossed_wire_surface` bleiben offen. Erweiterter Chrome-Test außerhalb
+  der Sandbox bestanden: Regler, räumliches und seitliches Griffziehen,
+  Exportsperre/Korrektur, Abbruch, Automatik, Profilerhalt, mehrere Löcher,
+  Innenkontur als erster Teilpfad und mobile Darstellung sowie bisherige
+  Layout-/Import-/CAM-Prüfungen. Ring-Seitenschnitt visuell kontrolliert.
+  Browserstart in der Sandbox scheiterte am GPU-Prozess. Keine Hardware-,
+  physische Touch- oder LXC-Prüfung durchgeführt.
+
 ## 0.2.7
 
 - Doppelte Dateiimportfelder aus den XY-/UV-Profilkarten entfernt. Einziger

@@ -5,8 +5,9 @@ import heapq
 from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.polygon import orient
 
-from profiles import CamError, Contour, clean, clean_point
+from profiles import CamError, Contour, clean, clean_point, contour_hierarchy
 from nc_program import verify_program
+import routing
 
 
 HEAT_LEAD_MM = 10.0
@@ -47,6 +48,15 @@ def section(points, start, end, closed):
     return Contour(result, getattr(points, 'corners', None))
 
 
+def is_corner(previous, point, following):
+    incoming = [point[k]-previous[k] for k in (0, 1)]
+    outgoing = [following[k]-point[k] for k in (0, 1)]
+    product = math.hypot(*incoming)*math.hypot(*outgoing)
+    cross = incoming[0]*outgoing[1]-incoming[1]*outgoing[0]
+    dot = sum(x*y for x,y in zip(incoming, outgoing))
+    return product > 0 and (abs(cross) > product*1e-10 or dot <= 0)
+
+
 def corner_sections(points):
     """SVG-Ecken verwenden, sonst an nichtkollinearen Richtungswechseln trennen."""
     indices = [0]
@@ -56,20 +66,13 @@ def corner_sections(points):
             if any(math.dist(points[i], corner) < 1e-6 for corner in corners):
                 indices.append(i)
             continue
-        incoming = [points[i][k]-points[i-1][k] for k in (0, 1)]
-        outgoing = [points[i+1][k]-points[i][k] for k in (0, 1)]
-        product = math.hypot(*incoming)*math.hypot(*outgoing)
-        cross = incoming[0]*outgoing[1]-incoming[1]*outgoing[0]
-        dot = sum(x*y for x,y in zip(incoming, outgoing))
-        if product == 0:
-            continue
-        if abs(cross) > product*1e-10 or dot <= 0:
+        if is_corner(points[i-1], points[i], points[i+1]):
             indices.append(i)
     indices.append(len(points)-1)
     return [points[start:end+1] for start,end in zip(indices, indices[1:])]
 
 
-def synchronize(a, b):
+def synchronize(a, b, parameterized=False):
     """Eckpaare koppeln; die Stützpunkte beider Seiten bestimmen die Unterteilung."""
     lines = [LineString(a), LineString(b)]
     if min(line.length for line in lines) < 1e-6:
@@ -81,7 +84,8 @@ def synchronize(a, b):
                        'Profilunterteilung prüfen. Bei DXF oder Profildaten ohne SVG-Eckinformationen '
                        'zählen auch nichtkollineare Stützpunkte als Ecken.')
     result = [[list(a[0])], [list(b[0])]]
-    for pair in zip(*parts):
+    parameters = [0.]
+    for index, pair in enumerate(zip(*parts)):
         section_lines = [LineString(points) for points in pair]
         fractions = set()
         # Alle Kurvenstützpunkte beider Seiten erhalten. Gerade Abschnitte benötigen
@@ -97,16 +101,18 @@ def synchronize(a, b):
             if fraction-merged[-1] > fraction_tolerance and 1-fraction > fraction_tolerance:
                 merged.append(fraction)
         fractions = merged[1:]
+        parameters.extend((index+fraction)/len(parts[0]) for fraction in fractions)
+        parameters.append((index+1)/len(parts[0]))
         if len(result[0])+len(fractions)+1 > 6000:
             raise CamError('Zu viele Liniensegmente; Profile bitte vereinfachen.')
         for output, points, line in zip(result, pair, section_lines):
             output.extend(point_at(line, fraction*line.length, False) for fraction in fractions)
             # Eckkoordinaten exakt übernehmen, ohne Bogenlängenrundung.
             output.append(list(points[-1]))
-    return result
+    return (result, parameters) if parameterized else result
 
 
-def prepared(data, name):
+def prepared(data, name, contour_index=None):
     profile = data.get(name)
     if not isinstance(profile, dict) or not isinstance(profile.get('contours'), list):
         raise CamError('Zwei importierte Profile sind erforderlich.')
@@ -118,7 +124,7 @@ def prepared(data, name):
     if sum(map(len, contours)) > 20000:
         raise CamError('Profil enthält zu viele Punkte.')
     contours = [clean(c) for c in contours]
-    index = int(number(data, name+'_contour', 0, len(contours)-1, 0))
+    index = int(number(data, name+'_contour', 0, len(contours)-1, 0)) if contour_index is None else contour_index
     scale = number(data, name+'_scale', .0001, 10000, 1)
     x = number(data, name+'_x', -1e6, 1e6)
     y = number(data, name+'_y', -1e6, 1e6)
@@ -211,6 +217,119 @@ def corrected(points, closed, radius, mode):
             raise CamError('Abbrandkorrektur der offenen Kontur zerfällt oder überschneidet sich.')
         return offset_corners(points, list(map(list, result.coords)), closed, radius, mode)
     raise CamError('Außen/Innen benötigt geschlossene Konturen; offene Konturen verwenden Links/Rechts oder Kontur.')
+
+
+def contour_route(data, profiles, radius, mode):
+    """Ausgewähltes Konturpaar und enthaltene Konturen als zusammenhängenden Weg planen."""
+    requested = data.get('bridges', [])
+    if not isinstance(requested, list) or len(requested) > 99:
+        raise CamError('Ungültige Lochverbindungen.')
+    overrides = {}
+    for item in requested:
+        if not isinstance(item, dict):
+            raise CamError('Ungültige Lochverbindung.')
+        indices = tuple(item.get(name+'_contour') for name in ('xy', 'uv'))
+        if any(type(index) is not int or index < 0 for index in indices) or indices in overrides:
+            raise CamError('Ungültige oder doppelte Lochzuordnung.')
+        overrides[indices] = (number(item, 'parent', 0, 100)/100 % 1,
+                              number(item, 'child', 0, 100)/100 % 1)
+    if data.get('include_holes', True) is False or not profiles[0][1] or mode not in ('outer', 'center'):
+        if overrides:
+            raise CamError('Lochverbindungen benötigen die gemeinsame Außen-/Innenkonturplanung.')
+        return None, [], []
+    contours = [profile[4] for profile in profiles]
+    parents = [contour_hierarchy(side, strict=True) for side in contours]
+    selected = tuple(int(number(data, name+'_contour', 0, len(side)-1, 0))
+                     for name, side in zip(('xy', 'uv'), contours))
+    if not any(index in tree for index, tree in zip(selected, parents)):
+        if overrides:
+            raise CamError('Lochverbindung gehört nicht zu den ausgewählten Konturen. Automatik wiederherstellen.')
+        return None, [], []
+    if any(not (abs((e-s) % 1) < 1e-8 or abs((e-s) % 1-1) < 1e-8)
+           for _, _, s, e, _ in profiles):
+        raise CamError('Gemeinsamer Lochschnitt benötigt vollständige Außenkonturen. '
+                       'Start und Ende auf eine volle Runde setzen oder „Innenkonturen mit ausschneiden“ abwählen.')
+    nodes = []
+
+    def full_loop(points, start):
+        # Prozentwerte an Ecken können numerisch direkt daneben liegen.
+        # Doppelte Eckpunkte entfernen, bevor Abschnitte zugeordnet werden.
+        curve = section(points, start, start, True)
+        return Contour(clean(curve), curve.corners)
+
+    def build(indices, depth):
+        node = {'indices': indices, 'depth': depth, 'children': []}
+        prepared_pair = profiles if depth == 0 else [prepared(data, name, index)
+                                                     for name, index in zip(('xy', 'uv'), indices)]
+        sources = []
+        for points, _, _, _, _ in prepared_pair:
+            if points.corners is None:
+                vertices = points[:-1]
+                points = Contour(points, [p for i, p in enumerate(vertices)
+                                         if is_corner(vertices[i-1], p, vertices[(i+1) % len(vertices)])])
+            sources.append(points)
+        starts = [profile[2] if depth == 0 else 0 for profile in prepared_pair]
+        originals = [full_loop(p, s) for p, s in zip(sources, starts)]
+        (a, b), parameters = synchronize(*originals, parameterized=True)
+        node['nominal'] = ([p+q for p, q in zip(a, b)], parameters)
+        correction = mode if depth % 2 == 0 or mode == 'center' else 'inner'
+        compensated = []
+        for source, start in zip(sources, starts):
+            offset = corrected(source, True, radius, correction)
+            offset = Contour(clean(offset), offset.corners)
+            parts, offset_parts = corner_sections(source), corner_sections(offset)
+            if len(parts) != len(offset_parts):
+                raise CamError('Abbrand verändert die Eckabschnitte der Lochverbindung. '
+                               'Radius reduzieren oder Profil ändern.')
+            # Start im selben Eckabschnitt abbilden, auch wenn Abbrand dessen
+            # Anteil an der gesamten Konturlänge verändert (z.B. Rechtecke).
+            remaining, distance = start*LineString(source).length, 0.
+            for part, offset_part in zip(parts, offset_parts):
+                length, offset_length = LineString(part).length, LineString(offset_part).length
+                if remaining <= length+1e-8:
+                    distance += min(1., remaining/length)*offset_length
+                    break
+                remaining -= length
+                distance += offset_length
+            phase = distance/LineString(offset).length
+            compensated.append(full_loop(offset, phase))
+        (a, b), parameters = synchronize(*compensated, parameterized=True)
+        node['compensated'] = ([p+q for p, q in zip(a, b)], parameters)
+        nodes.append(node)
+        children = [[i for i, parent in enumerate(tree) if parent == index]
+                    for tree, index in zip(parents, indices)]
+        pairs = routing.match_children(*children, contours, indices)
+        node['children'] = [build(pair, depth+1) for pair in pairs]
+        return node
+
+    root = build(selected, 0)
+    available = {node['indices'] for node in nodes[1:]}
+    if overrides.keys()-available:
+        raise CamError('Lochverbindung gehört nicht zu den ausgewählten Konturen. Automatik wiederherstellen.')
+    bridges = []
+
+    def connect(node):
+        if not node['children']:
+            return
+        samples = routing.topology_samples(node, node['children'])
+        previous = []
+        # Festgelegte Schlitze zuerst berücksichtigen, automatische daran vorbeiplanen.
+        for child in sorted(node['children'], key=lambda child: child['indices'] not in overrides):
+            parent_phase, child_phase = routing.choose_bridge(node, child, samples, previous,
+                                                               overrides.get(child['indices']))
+            child['parent_phase'], child['child_phase'] = parent_phase, child_phase
+            geometry = {key: [routing.at(node[key], parent_phase), routing.at(child[key], child_phase)]
+                        for key in ('nominal', 'compensated')}
+            previous.append(geometry)
+            bridges.append({'id': ':'.join(map(str, child['indices'])),
+                            'parent_id': ':'.join(map(str, node['indices'])),
+                            'xy_contour': child['indices'][0], 'uv_contour': child['indices'][1],
+                            'parent': parent_phase*100, 'child': child_phase*100,
+                            'manual': child['indices'] in overrides,
+                            'nominal': geometry['nominal'], 'path': geometry['compensated']})
+            connect(child)
+    connect(root)
+    return root, nodes, bridges
 
 
 def axes(a, b, span, z0, z1):
@@ -439,20 +558,41 @@ def plan(data):
         raise CamError('Korrekturseite passt nicht zu offenen/geschlossenen Profilen.')
     if mode == 'inner' and data.get('access') is not True:
         raise CamError('Für Innenkonturen Ein-/Ausfahrt aktivieren und Einfädel- oder Zugangspunkt festlegen.')
-    # 1. Vollständiges Nennprogramm auf der Originalkontur aufbauen.
-    nominal_profiles = [section(p, s, e, c) for p,c,s,e,_ in profiles]
-    na, nb = synchronize(*nominal_profiles)
-    nominal = path_blocks(na, nb, data)
-    # 2. Erst danach Abbrand anwenden und die Bewegungsblöcke gemeinsam neu abtasten.
-    compensated = [section(corrected(p,c,radius,mode), s,e,c) for p,c,s,e,_ in profiles]
-    ca, cb = synchronize(*compensated)
-    cut_sections = path_blocks(ca, cb, data)
-    # Die gesamte ausgewählte Kontur prüfen, auch bei Teilschnitten.
-    full_profiles = [section(p,s,s,True) if c else p for p,c,s,_,_ in profiles]
-    full_corrected = [section(corrected(p,c,radius,mode),s,s,True) if c else corrected(p,c,radius,mode)
-                      for p,c,s,_,_ in profiles]
-    full_a, full_b = synchronize(*full_profiles)
-    full_ca, full_cb = synchronize(*full_corrected)
+    route, route_nodes, bridges = contour_route(data, profiles, radius, mode)
+    if route is None:
+        # 1. Vollständiges Nennprogramm auf der Originalkontur aufbauen.
+        nominal_profiles = [section(p, s, e, c) for p,c,s,e,_ in profiles]
+        na, nb = synchronize(*nominal_profiles)
+        nominal = path_blocks(na, nb, data)
+        # 2. Erst danach Abbrand anwenden und gemeinsam neu abtasten.
+        compensated = [section(corrected(p,c,radius,mode), s,e,c) for p,c,s,e,_ in profiles]
+        ca, cb = synchronize(*compensated)
+        cut_sections = path_blocks(ca, cb, data)
+        # Die gesamte ausgewählte Kontur prüfen, auch bei Teilschnitten.
+        full_profiles = [section(p,s,s,True) if c else p for p,c,s,_,_ in profiles]
+        full_corrected = [section(corrected(p,c,radius,mode),s,s,True) if c else corrected(p,c,radius,mode)
+                          for p,c,s,_,_ in profiles]
+        full_a, full_b = synchronize(*full_profiles)
+        full_ca, full_cb = synchronize(*full_corrected)
+        segment_count = len(ca)-1
+    else:
+        na, nb = full_a, full_b = [[p[:2] for p in route['nominal'][0]], [p[2:] for p in route['nominal'][0]]]
+        ca, cb = full_ca, full_cb = [[p[:2] for p in route['compensated'][0]], [p[2:] for p in route['compensated'][0]]]
+        nominal_route = routing.stitch(route, 'nominal')
+        compensated_route = routing.stitch(route, 'compensated')
+        if max(len(nominal_route), len(compensated_route)) > 20000:
+            raise CamError('Zu viele Segmente im gemeinsamen Lochschnitt; Profile bitte vereinfachen.')
+        nominal = path_blocks([p[:2] for p in nominal_route], [p[2:] for p in nominal_route], data)
+        cut_sections = path_blocks([p[:2] for p in compensated_route], [p[2:] for p in compensated_route], data)
+        segment_count = len(compensated_route)-1
+        for node in route_nodes[1:]:
+            for key in ('nominal', 'compensated'):
+                points = node[key][0]
+                check_room([axes(p[:2], p[2:], span, z0, z1) for p in points], width, height)
+                for step in range(21):
+                    polygon = Polygon([routing.mix(p, step/20) for p in points])
+                    if not polygon.is_valid or polygon.area < 1e-6:
+                        raise CamError('Innenkontur kollabiert oder überschneidet sich zwischen den Profilebenen.')
     approach = None
     if auto_access:
         # Im Automatikmodus soll der komplette heiße Weg im Block bleiben.
@@ -520,6 +660,11 @@ def plan(data):
         warnings.append('Modus Kontur: Der eingetragene Abbrandradius wird nicht angewendet.')
     if mode == 'inner':
         warnings.append('Innenkontur: Draht am Zugangspunkt einfädeln oder Zugangsschlitz vorsehen. Geradlinige Ein-/Ausfahrt schneidet Material; Zugang manuell prüfen.')
+    if bridges:
+        warnings.append(f'{len(route_nodes)} Konturpaare gemeinsam geplant: enthaltene Innenkonturen werden vollständig '
+                        'geschnitten. Jede Lochverbindung schneidet einen Schlitz durch das Material und wird '
+                        'auf demselben Weg zurückgefahren. Übergänge im Modell oder per Regler verschiebbar. '
+                        'Lochzuordnung und verbleibende Schlitze vor dem Schnitt prüfen.')
     if data.get('access') is True:
         warnings.append('Ein-/Ausfahrt erfolgt geradlinig mit eingeschaltetem Draht; keine automatische Hindernisumfahrung.')
     if auto_access:
@@ -548,7 +693,14 @@ def plan(data):
         program['power_percent'] = power
     return {'nominal': nominal_axes, 'path': blocks, 'sections': cut_sections,
             'program': program,
-            'gcode': code, 'warnings': warnings, 'segments': len(ca)-1,
+            'gcode': code, 'warnings': warnings, 'segments': segment_count,
+            'bridges': bridges, 'contour_count': len(route_nodes) if route is not None else 1,
+            'route_contours': [{'id': ':'.join(map(str, node['indices'])),
+                                'xy_contour': node['indices'][0], 'uv_contour': node['indices'][1],
+                                'depth': node['depth'],
+                                'nominal': node['nominal'][0], 'nominal_parameters': node['nominal'][1],
+                                'path': node['compensated'][0], 'parameters': node['compensated'][1]}
+                               for node in route_nodes],
             'room': {'width':width,'height':height,'span':span,'z_xy':z0,'z_uv':z1},
             'block': {'width':block_width,'height':block_height,'span':block_span},
             'start':blocks[0], 'end':blocks[-1], 'approach': approach,

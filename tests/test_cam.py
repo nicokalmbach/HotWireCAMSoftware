@@ -118,7 +118,9 @@ class ImportTests(unittest.TestCase):
         xy = import_profile('xy.svg', (root/'profil_xy.svg').read_bytes())
         uv = import_profile('uv.svg', (root/'profil_uv.svg').read_bytes())
         outer = plan(job(xy=xy, uv=uv))
-        self.assertEqual(outer['segments'], 4)
+        self.assertEqual(outer['contour_count'], 2)
+        self.assertEqual(len(outer['bridges']), 1)
+        self.assertEqual(plan(job(xy=xy, uv=uv, include_holes=False))['segments'], 4)
         inner = plan(job(xy=xy,uv=uv,xy_contour=1,uv_contour=1,mode='inner',access=True,
                          entry_x=95,entry_y=95,entry_u=100,entry_v=95,
                          exit_x=95,exit_y=95,exit_u=100,exit_v=95))

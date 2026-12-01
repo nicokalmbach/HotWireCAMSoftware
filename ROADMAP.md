@@ -1,6 +1,6 @@
 # Roadmap
 
-Die Anwendung trägt Version `0.2.7`. Sie berechnet bereits synchronisierte
+Die Anwendung trägt Version `0.2.8`. Sie berechnet bereits synchronisierte
 Vierachs-Drahtwege, erzeugt XYUV-G-Code und gibt den eigenen Export in der
 Vorschau wieder. Eine Verbindung zur Maschine, reale Achsbewegungen und
 Referenzfahrten sind noch nicht implementiert.
@@ -9,7 +9,7 @@ Die künftigen Versionsziele sind auf diesen Stand abgestimmt. Es sind geplante
 Meilensteine ohne festgelegte Termine; Schnittstelle und Zuständigkeiten müssen
 mit der Hardwaregruppe abgestimmt werden.
 
-## Bisheriger Stand bis 0.2.7
+## Bisheriger Stand bis 0.2.8
 
 Die Einträge bis 0.2.0 enthalten auch die ursprünglichen Hardwareziele. Ihre
 offenen Anteile werden in der künftigen Planung ab 0.3.0 weitergeführt.
@@ -26,6 +26,7 @@ offenen Anteile werden in der künftigen Planung ab 0.3.0 weitergeführt.
 | 0.2.5 | Heizung vor Materialeintritt | M3/S mindestens 10 mm vor Eintritt, äußerer G1-Heizvorlauf, Freiraumprüfung und Wiedergabe aus Code |
 | 0.2.6 | Bedienfelder selbst anordnen | Zehn Karten per Maus/Touch oder Tastatur umsortieren, volle/halbe Breite wählen, im Browser speichern, abbrechen und Standardlayout wiederherstellen |
 | 0.2.7 | Import und Segmentierung vereinfachen | Ein Dateiimport bei der Vorschau, Drag & Drop im Importbereich, Zentriersymbol und automatische Segmentanzahl aus beiden Profilen |
+| 0.2.8 | Außenkonturen und Löcher gemeinsam schneiden | Verschachtelung und räumliche Lochzuordnung, vollständige Innenumläufe mit passendem Abbrand, kurze automatisch gewählte Schlitze mit identischem Rückweg; Übergangspunkte per Griff oder Regler verschiebbar |
 
 ## Künftige Versionsziele
 
@@ -44,7 +45,7 @@ X/Y bewegen ein Drahtende horizontal und vertikal, U/V das andere. 0.4.0
 betrifft das einzelne Verfahren und Referenzieren dieser realen Achsen; 0.5.0
 betrifft ihre koordinierte Ausführung durch die Maschinensteuerung. Die
 Vierachsplanung, Synchronisierung der Profile und G-Code-Wiedergabe sind bereits
-Teil des CAM-Stands 0.2.7.
+Teil des CAM-Stands 0.2.8.
 
 Fehlerbehandlung und passende Tests gehören zu jedem Umsetzungsschritt; 0.6.0
 vertieft den robusten Betrieb, 0.8.0 prüft das Zusammenspiel des Gesamtsystems.
@@ -62,7 +63,7 @@ Implementierung einer Thermiksimulation oder Drahtdurchhangkompensation.
 - G-Code-Dialekt, F-Vorschubinterpretation und M3/S/M5-Zuordnung zum Stromregler
   bestätigen; Maschinenmaße und Material-Abbrand praktisch ermitteln.
 
-## Umgesetzte CAM-Funktionen (Stand 0.2.7)
+## Umgesetzte CAM-Funktionen (Stand 0.2.8)
 
 Folgende lokale CAM-Funktionen sind bereits implementiert und bilden die
 Grundlage für die geplante Maschinenanbindung:
@@ -89,7 +90,13 @@ Grundlage für die geplante Maschinenanbindung:
 - Automatische Segmentanzahl aus den Ecken und Kurvenstützpunkten beider Profile;
   keine einstellbare Mindestanzahl oder künstliche Unterteilung gerader Abschnitte.
 - Nennprogramm vor Abbrandkorrektur; Außen-/Innenoffsets und offene Links-/Rechtswege.
-- Innenkonturen mit gerader Ein-/Ausfahrt und benutzerdefiniertem Zugangspunkt.
+- Automatisch erkannte enthaltene Konturen mit räumlicher XY-/UV-Zuordnung,
+  mehreren Löchern und verschachtelten Inseln. Vollständige Umläufe mit je nach
+  Tiefe wechselndem Abbrand; kurze geradlinige Verbindungsschlitze und identischer
+  Rückweg. Übergänge per rosa Griffen oder Reglern verschiebbar, mit Abbruch,
+  Rückkehr zur Automatik und Exportsperre bei ungültigen Wegen. Voraussetzung:
+  volle Außenrunden, gleiche Verschachtelung und passende Eckfolgen.
+- Einzeln gewählte Innenkonturen weiterhin mit gerader Ein-/Ausfahrt und benutzerdefiniertem Zugangspunkt.
   Automatische Ein-/Ausfahrtspunkte direkt am Griff ziehen oder per Klick
   versetzen, auf XY/UV einzeln oder gemeinsam; unveränderte Vorschläge erhalten.
   Aktive Ebene, Fadenkreuz und Drahtlage sichtbar; Tastaturauswahl, Abbruch,
@@ -125,9 +132,10 @@ Grundlage für die geplante Maschinenanbindung:
 - Generischer XYUV-G-Code-Download und Prozentleistung mit konfigurierbarem S-Maximum.
 - Automatisierte Import-, Planungs-, API-Tests und optionaler Edge-Browsertest.
 
-Weiter offen: automatische Lochzuordnung und Auftragsverkettung, globale
-Optimierung von Konturstarts/Materialausnutzung, automatische Innenzugänge und
-Umfahrung zusätzlicher Hindernisse, vollständiger Schneidbarkeitsnachweis,
+Weiter offen: Verkettung voneinander getrennter Außenkonturen, semantische oder
+manuell vorgegebene Lochzuordnung, globale Optimierung von Konturstarts,
+Verbindungsschlitzen und Materialausnutzung sowie Umfahrung zusätzlicher Hindernisse,
+vollständiger Schneidbarkeitsnachweis,
 Thermik und Drahtdurchhang.
 Eine explizite Zuordnung von Formmerkmalen bei abweichenden echten Eckanzahlen
 ist ebenfalls offen. Für DXF und Profildaten ohne SVG-Eckinformationen zählen

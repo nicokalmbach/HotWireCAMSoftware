@@ -5,7 +5,7 @@ PMK-A2
 
 HotWireCamSoftware ist ein Hochschulprojekt für eine browserbasierte CAM-Anwendung für eine CNC-Heißdrahtschneidemaschine. Die lokale Flask-Anwendung importiert zwei Vektorprofile, plant synchronisierte XYUV-Drahtwege und erzeugt G-Code.
 
-Implementiert sind SVG-/DXF-Import, Konturauswahl, gekoppelte Profilzentren mit Verschieben im Seitenschnitt, automatische Randzugänge mit Kaltanfahrt ab Nullpunkt, Start-/Endpunkte als Weganteile, Abbrandkorrektur, Innenkonturen mit manueller Ein-/Ausfahrt sowie ein animiertes Drahtmodell. Die Anwendung prüft Raumgrenzen, ungültige Konturen, kollabierende Abbrandkorrekturen und 21 Zwischenquerschnitte auf Überschneidungen.
+Implementiert sind SVG-/DXF-Import, Konturauswahl, gekoppelte Profilzentren mit Verschieben im Seitenschnitt, automatische Randzugänge mit Kaltanfahrt ab Nullpunkt, Start-/Endpunkte als Weganteile, Abbrandkorrektur, gemeinsame Schnitte von Außen- und Innenkonturen mit automatisch gewählten, verschiebbaren Lochverbindungen sowie ein animiertes Drahtmodell. Die Anwendung prüft Raumgrenzen, ungültige Konturen, kollabierende Abbrandkorrekturen und 21 Zwischenquerschnitte auf Überschneidungen.
 
 Die Bedienfelder lassen sich über „Layout bearbeiten“ selbst anordnen und in
 voller oder halber Breite darstellen. Das gespeicherte Layout bleibt beim
@@ -17,10 +17,10 @@ Eine Maschinenanbindung und thermische Simulation sind nicht implementiert. Masc
 
 1. Raumbreite X/U, Raumhöhe Y/V und Abstand der Achsebenen direkt an den Maßlinien des räumlichen Maschinenmodells eintragen (mm). Führungssäulen, Schlitten und Grundschienen zeigen die Orientierung; der Arbeitsraum ist transparent gelb und der Schneiddraht orange dargestellt. Das Modell ist bereits ohne Profile sichtbar und nicht maßstabsgetreu. Auf kleinen Bildschirmen lässt es sich horizontal scrollen. Blockbreite X/U, Blockhöhe Y/V und Blocklänge zwischen den Achsebenen eingeben. Der Block steht mittig in X/U und zwischen den Drahtführungen, mit seiner Unterseite auf Y/V = 0. Die Abstände zu den Achsebenen berechnen sich automatisch: je Seite `(Achsebenenabstand − Blocklänge) / 2`. Die Profile liegen auf den beiden Stirnflächen des Blocks.
 2. Unter „Arbeitsraum & Drahtweg“ XY oder UV als Importziel wählen und jeweils eine SVG- oder DXF-Datei laden oder in den Importbereich ziehen. Alternativ dort „Dieses Profil für beide Seiten verwenden“ aktivieren: Datei und Konturauswahl von XY gelten dann auch für UV. Die Mittelpunkte der gesamten Dateiausdehnungen bleiben gekoppelt, auch bei verschiedenen Skalierungen. Positionen führen die andere Seite mit; Start/Ende und Laufrichtung bleiben separat. Nach dem Abwählen steht ein zuvor geladenes UV-Profil wieder zur Verfügung und wird am gemeinsamen Zentrum ausgerichtet. Der Inhalt wird im Speicher verarbeitet; Dateipfade werden weder kontrolliert noch gespeichert. Jede Datei darf mehrere Konturen enthalten.
-3. Je eine Kontur auswählen. Ein Auftrag bearbeitet ein Konturpaar; Löcher separat vor der Außenkontur planen. SVG-Maße/viewBox werden mit 96 dpi in mm umgerechnet und Y nach oben gespiegelt. DXF-Einheiten stammen aus dem Header; für einheitenlose DXF ist der Faktor einzugeben. Profilpositionen beziehen sich auf die untere linke Ecke der gesamten jeweiligen Datei; die Lage ihrer Innenkonturen bleibt erhalten.
+3. Je eine Außenkontur auswählen. „Innenkonturen mit ausschneiden“ ist standardmäßig aktiv: enthaltene geschlossene Konturen werden erkannt, zwischen XY/UV zugeordnet und im selben Auftrag vollständig geschnitten. Danebenliegende Außenkonturen bleiben separat auswählbar. SVG-Maße/viewBox werden mit 96 dpi in mm umgerechnet und Y nach oben gespiegelt. DXF-Einheiten stammen aus dem Header; für einheitenlose DXF ist der Faktor einzugeben. Profilpositionen beziehen sich auf die untere linke Ecke der gesamten jeweiligen Datei; die Lage ihrer Innenkonturen bleibt erhalten.
 4. Start/Ende in Prozent der Konturlänge und gegebenenfalls Laufrichtung einstellen. Geschlossene Profile werden zunächst gegen den Uhrzeigersinn orientiert. Gleiche Start-/Endwerte ergeben eine volle Runde; offene Profile benötigen Ende > Start nach Richtungswahl.
 5. Vorschub, Leistung und Abbrandradius (halbe Schnittbreite) setzen. Außenkonturen werden nach außen, Löcher nach innen korrigiert. Offene Profile unterstützen Links/Rechts; „Direkt auf Kontur“ deaktiviert die Korrektur.
-6. Standardmäßig ermittelt die Planung kurze gerade Ein-/Ausfahrten von oben oder seitlich zum eingestellten Konturstart/-ende, ohne das Bauteil vorzeitig zu durchqueren. Die aufliegende Unterseite einschließlich unterer Ecken ist gesperrt. Kontur, Abbrand und Materialschnitt bleiben dabei im Block; der zusätzliche Heizvorlauf liegt davor in der Luft. Für Löcher stattdessen die manuelle Ein-/Ausfahrt aktivieren. Für den Export müssen Start und Ende außen erreichbar sein; ein innerer Einfädelpunkt allein erlaubt keine Kaltanfahrt ab Maschinennullpunkt. Zugangsschlitze gegebenenfalls separat planen. Die geraden Verbindungen schneiden mit; manuelle Zugänge selbst prüfen.
+6. Standardmäßig ermittelt die Planung kurze gerade Ein-/Ausfahrten von oben oder seitlich zum eingestellten Konturstart/-ende, ohne das Bauteil vorzeitig zu durchqueren. Die aufliegende Unterseite einschließlich unterer Ecken ist gesperrt. Kontur, Abbrand und Materialschnitt bleiben dabei im Block; der zusätzliche Heizvorlauf liegt davor in der Luft. Löcher werden über automatisch gewählte Schlitze erreicht; rosa Griffe oder die Regler in der Vorschau verschieben beide Übergangspunkte entlang der Konturen. Für den Export müssen Start und Ende außen erreichbar sein. Ein einzeln gewähltes Loch im Modus „Loch / Innenkontur“ benötigt weiterhin manuelle Zugänge; ein innerer Einfädelpunkt allein erlaubt keine Kaltanfahrt ab Maschinennullpunkt. Die geraden Verbindungen schneiden mit; manuelle Zugänge selbst prüfen.
 7. Schneidweg berechnen und mit Schieberegler oder Wiedergabe ansehen. Korrespondierende Ecken werden in Laufrichtung paarweise zugeordnet und im selben XYUV-Bewegungsblock erreicht, auch bei unterschiedlichen Seitenlängen und nach Abbrandkorrektur. Start/Ende und Laufrichtung müssen fachlich zusammenpassen. SVG-Kreise und SVG-Kurven dürfen unterschiedlich viele Stützpunkte haben; nur echte Ecken an Segmentübergängen müssen zusammenpassen. Nach dem Update SVG-Dateien erneut laden, damit ihre Eckinformationen vorliegen. Bei DXF und älteren Profildaten zählen weiterhin alle nichtkollinearen Stützpunkte als Ecken. Eine konische Form ist nicht pauschal ausgeschlossen; ungültige beziehungsweise kollabierende Geometrien werden abgewiesen.
 8. Für den Export S-Maximalwert des Stromreglers eintragen und das passende Steuerungsprofil bestätigen. Leistung wird linear als `S = Prozent / 100 × S-Maximum` ausgegeben. Jeder Export beginnt am per Kontaktschalter gesetzten Maschinennullpunkt X0/Y0/U0/V0: Y/V unten auf Auflagehöhe, X/U auf der positiven Seite. Standardmäßig wird für X/U die positive Planungsraumgrenze +Breite/2 verwendet; bei abweichenden Kontakten deren tatsächliche positive Schalterlage eintragen. G-Code-Koordinaten werden um diese Lage versetzt. M5/G0 fahren außen zum Einschaltpunkt mindestens 10 mm vor Materialeintritt. Dort M3/S, dann G1 mit Schnittvorschub über die Luftstrecke zur Rohteilkante und weiter zur Kontur. Bei automatischem Eintritt sind es senkrecht zur Eintrittsfläche genau 10 mm, auf beiden Seiten parallel. Bereits weiter außen liegende manuelle Startpunkte bleiben erhalten. Ohne passenden Freiraum oder außen liegenden Austritt bleibt der Export gesperrt. Es wird keine zusätzliche Aufheizpause eingefügt; Spannmittel und reale Temperatur sind nicht modelliert. Eine Referenzfahrt ist nicht enthalten. Vorschub F gilt für G1 als mm/min entlang des vierdimensionalen Achsvektors und muss zur Firmware passen; G0 verwendet den Eilgang der Steuerung.
 
@@ -52,6 +52,32 @@ künstlichen Zwischenpunkte; die Kurvenauflösung des Imports bleibt erhalten
 (Zielabweichung 0,03 mm vor Skalierung, keine garantierte Gesamttoleranz).
 Eine Mindestanzahl muss nicht mehr eingestellt werden.
 
+Bei aktivem „Innenkonturen mit ausschneiden“ folgt der Draht jeder eingeschlossenen
+Kontur vollständig und fährt den Verbindungsschlitz auf demselben Weg zurück.
+Das funktioniert auch mit mehreren Löchern und verschachtelten Inseln. Die
+Abbrandkorrektur wechselt zwischen außen und innen; „Direkt auf Kontur“ lässt
+alle Umläufe unverändert. **Jede Verbindung hinterlässt einen Schlitz im Bauteil.**
+Beide gewählten Außenprofile müssen eine volle Runde beschreiben. Für einzelne
+Konturen oder Teilschnitte die Option abwählen.
+
+In der Vorschau die gewünschte „Lochverbindung“ auswählen und ihre rosa Griffe
+im räumlichen Modell oder Seitenschnitt entlang der Konturen ziehen. Alternativ
+die beiden Regler verwenden; sie sind auch mit der Tastatur bedienbar. XY und UV
+werden entsprechend ihrer gemeinsamen Eck-/Kurvenzuordnung verstellt. Escape
+oder Pointerabbruch verwirft die laufende Ziehbewegung. „Lochverbindungen
+automatisch“ berechnet alle Schlitze neu. Relative Übergangspositionen bleiben
+bei Platzierung und Skalierung erhalten; Datei-, Kontur-, Start-/End- oder
+Richtungswechsel setzen sie zurück. Ungültige Verbindungen sperren den Export
+und lassen sich über die Regler weiter korrigieren.
+
+Ein passendes Beispiel ist [profil_ring_200_100.svg](examples/profil_ring_200_100.svg):
+200 mm Außendurchmesser und 100 mm Loch, zwei Teilpfade in einer SVG.
+Als XY laden und für beide Seiten verwenden. Die Lochzuordnung richtet sich
+nach der relativen Lage innerhalb der Elternkontur; beide Seiten benötigen
+dieselbe Verschachtelung und passende Eckfolgen. Berührungen, Überschneidungen
+und durch andere Konturen führende Schlitze werden abgewiesen. Die Verbindungssuche
+ist eine lokale Auswahl kurzer gerader Wege, keine globale Wegoptimierung.
+
 Die Automatik bestimmt zuerst passende Ein-/Ausfahrten. Deren grüne Kreisgriffe
 (Einfahrt) und violette Rautengriffe (Ausfahrt) lassen sich direkt im Modell ziehen.
 Auch zusammenliegende Punkte haben getrennte Griffe; kurze Verbindungslinien zeigen
@@ -71,7 +97,7 @@ dem vorhandenen Punkt mit Pfeiltasten bewegen (1 mm, mit Umschalt 10 mm) und mit
 Enter setzen. „Automatik wiederherstellen“ verwirft manuelle Anpassungen und
 berechnet neue Vorschläge. Im Automatikmodus folgen diese auch Profiländerungen;
 manuell angepasste Zugänge bleiben bis zur erneuten Automatik an ihren Positionen.
-Ohne Vorschlag, insbesondere für Innenkonturen, können Einfahrt und Ausfahrt
+Ohne Vorschlag, insbesondere für einzeln gewählte Innenkonturen, können Einfahrt und Ausfahrt
 weiterhin direkt im Modell gesetzt werden. Für die Planung werden dann beide
 Seiten benötigt. Die Koordinateneingaben entfallen; die Prüfung von Anfahrt,
 Heizvorlauf und Achswegen bleibt bestehen. Innenpunkte erlauben ohne freie
@@ -134,7 +160,7 @@ Die Website zeigt sie automatisch in der Fußzeile an. Bei einem Versionswechsel
 diesen Wert sowie Changelog, [timeline.md](timeline.md) und betroffene Anleitungen
 aktualisieren; anschließend die Anwendung neu starten.
 
-Die aktuelle Version ist `0.2.7`, die ursprüngliche Startversion war `0.1.0`.
+Die aktuelle Version ist `0.2.8`, die ursprüngliche Startversion war `0.1.0`.
 Die CAM-Planung berücksichtigt bereits alle vier Achsen X/Y/U/V. Als nächste
 Meilensteine sind Maschinenanbindung und Status (0.3.0), Einzelachssteuerung
 und Referenzfahrt aller vier Achsen (0.4.0) sowie die koordinierte Ausführung

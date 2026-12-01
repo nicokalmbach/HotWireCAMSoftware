@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 import ezdxf
 from ezdxf import units
 from ezdxf.path import make_path
-from shapely.geometry import LineString, Point
+from shapely.geometry import LineString, Point, Polygon
 from svgelements import SVG, Path, Shape, Move
 
 TOLERANCE = 0.03  # mm, Näherung beim Kurvenimport
@@ -67,6 +67,40 @@ def clean(points):
     if math.dist(result[0], result[-1]) < 1e-5:
         result[-1] = result[0][:]
     return result
+
+
+def contour_hierarchy(contours, strict=False):
+    """Kleinste umschließende Kontur; unabhängig von SVG-Füllung und Laufrichtung.
+
+    Der Import liefert auch für noch nicht schneidbare Dateien eine Auswahl.
+    Vor der gemeinsamen Planung werden mehrdeutige Berührungen/Überlappungen
+    dagegen ausdrücklich abgewiesen.
+    """
+    polygons = []
+    for points in contours:
+        polygon = Polygon(points) if len(points) > 3 and points[0] == points[-1] else None
+        if polygon is not None and (not polygon.is_valid or polygon.area < 1e-6):
+            if strict:
+                raise CamError('Geschlossene Kontur überschneidet sich oder hat keine Fläche.')
+            polygon = None
+        polygons.append(polygon)
+    parents = [None] * len(contours)
+    for i, polygon in enumerate(polygons):
+        if polygon is None:
+            continue
+        containers = []
+        for j, other in enumerate(polygons):
+            if i == j or other is None:
+                continue
+            if polygon.boundary.intersects(other.boundary):
+                if strict:
+                    raise CamError('Konturen berühren oder überschneiden sich; Lochzuordnung ist nicht eindeutig.')
+                continue
+            if other.contains(polygon):
+                containers.append(j)
+        if containers:
+            parents[i] = min(containers, key=lambda j: polygons[j].area)
+    return parents
 
 
 def _flatten(segment, a=0., b=1., depth=0):
@@ -203,7 +237,8 @@ def import_profile(filename, data, unit_scale=1.):
             raise CamError("Bitte eine SVG- oder DXF-Datei wählen.")
         if not contours or len(contours) > 100 or sum(map(len, contours)) > MAX_POINTS:
             raise CamError("Keine nutzbaren Konturen oder mehr als 100 Konturen / 20000 Punkte.")
-        result = {'contours': contours, 'notes': notes}
+        result = {'contours': contours, 'notes': notes,
+                  'parents': contour_hierarchy(contours)}
         if corners is not None:
             result['corners'] = corners
         return result

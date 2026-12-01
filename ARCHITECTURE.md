@@ -17,13 +17,15 @@ gehalten; Aufträge und Profile werden dort nicht gespeichert.
 | `scripts/hotwirecam.service.in` | Vorlage für Gunicorn und systemd im LXC-Container |
 | `requirements-debian.txt` | Linux-Betrieb: bestehende Anforderungen plus Gunicorn |
 | `app.py` | Flask-App: `GET /`, `POST /api/import`, `POST /api/plan`, Eingabefehler als JSON |
-| `profiles.py` | Vektorimport mit ezdxf/svgelements; Kurvenannäherung und Einheiten |
+| `profiles.py` | Vektorimport mit ezdxf/svgelements; Kurvenannäherung, Einheiten und Konturverschachtelung |
 | `cam.py` | Konturen, gemeinsame Liniensequenzen, Abbrand, Projektion, Raumprüfung, G-Code |
+| `routing.py` | Räumliche Zuordnung von Innenkonturen, kurze geprüfte Verbindungen und rekursiver Schnittweg |
 | `nc_program.py` | Eigenen G-Code rücklesen, Modal-/Heizstatus prüfen, ausgegebene Bahn mit Planung vergleichen |
 | `version.py` | Enthält `__version__` als zentrale Versionsnummer |
 | `templates/index.html` | Deutschsprachiges Auftragsformular und Vorschau-/Exportbereich |
 | `static/css/style.css` | Gestaltung und responsive Darstellung |
 | `static/js/cam.js` | Imports, Formularzustand, Aufbereitung der Live-Szene, Animation, `.nc`-Download |
+| `static/js/bridges.js` | Relative Übergangspositionen, Regler, Griffziehen und Abbruch der Lochverbindungen |
 | `static/js/layout.js` | Bedienfelder verschieben, Breite wählen, Layoutentwurf und lokale Speicherung |
 | `static/js/program.js` | Zwischenposition und Wiedergabe aus rückgelesenen G0/G1-Sätzen, F und Heizstatus |
 | `static/js/workspace.js` | Canvas-Zeichnung von Arbeitsraum, Block, Bemaßung, Konturentwurf und berechneten Bahnen |
@@ -143,7 +145,9 @@ Option zurück und lädt wieder zwei getrennte Profile.
 
 `POST /api/import` erhält ein Multipart-Feld `file` und optional `unit_scale`
 (mm pro Einheit für einheitenlose DXF). Die Antwort enthält `contours` als Listen
-von `[x,y]`-Punkten in mm und `notes`. Es wird kein Serverpfad geöffnet oder gespeichert.
+von `[x,y]`-Punkten in mm, `notes` und `parents` (Index der kleinsten umschließenden
+Kontur oder `null`). Die Verschachtelung wird geometrisch bestimmt, unabhängig
+von SVG-Füllung, Unterpfad-Reihenfolge oder Laufrichtung. Es wird kein Serverpfad geöffnet oder gespeichert.
 Maximal 4 MiB pro Anfrage, 100 Konturen und insgesamt 20000 Punkte je Profil.
 Dateiendung und Inhalte werden auf unterstütztes Format geprüft, nicht der Dateipfad.
 
@@ -175,7 +179,9 @@ Die Antwort enthält die nominelle Achsbahn `nominal`, korrigierte Achsbahn `pat
 Punkte in den Profilebenen `sections`, Start/Ende, Raummaße, Blockmaße (`block`),
 Hinweise und optional `gcode`. `auto_access: true` aktiviert die automatische
 Randzugangssuche, `access: true` weiterhin manuelle Zugangspunkte; beide zusammen
-oder automatische Innenkonturzugänge werden abgewiesen. Ohne diese Flags bleibt
+oder automatische Randzugänge zu einer einzeln gewählten Kontur im Modus `inner`
+werden abgewiesen. Die gemeinsame Außen-/Lochplanung kann den automatischen
+Randzugang der Außenkontur verwenden. Ohne diese Flags bleibt
 die Kontur ohne zusätzliche heiße Zugänge. Die Oberfläche aktiviert `auto_access`
 standardmäßig. `access_enabled` kennzeichnet die heißen Zugangssegmente in der
 Antwort. `approach` enthält die kalten XYUV-Achspositionen im Planungsraum vom
@@ -272,10 +278,76 @@ nur noch als berechnete Profilebenen in `room` zurückgegeben.
    werden an 21 Positionen zwischen den Profilebenen auf Überschneidung/Kollaps geprüft.
    Eine konische Form ist zulässig; auf einen Punkt kollabierte Profile sind es nicht.
 
-Ein Auftrag bearbeitet genau ein Konturpaar. Löcher werden durch explizite Wahl
-einer Innenkontur mit Ein-/Ausfahrt bearbeitet. Automatische Lochzuordnung,
-Auftragsverkettung sind nicht implementiert. Manuelle Ein-/Ausfahrt bleibt
-bei der Abbrandkorrektur am benutzerdefinierten Zugangspunkt verankert.
+Ein Auftrag bearbeitet das gewählte Konturpaar und standardmäßig seine enthaltenen
+geschlossenen Konturen. `include_holes: false` beschränkt ihn auf das gewählte Paar,
+etwa für Teilschnitte. Im Modus `inner` bleibt die bisherige manuelle Planung einer
+einzeln gewählten Innenkontur erhalten. Manuelle Ein-/Ausfahrt bleibt bei der
+Abbrandkorrektur am benutzerdefinierten Zugangspunkt verankert. Danebenliegende
+Außenkonturen werden nicht automatisch verkettet.
+
+### Gemeinsame Außen-/Innenkonturplanung
+
+`contour_route()` berechnet die Verschachtelung aus den übergebenen Punkten erneut;
+Importmetadaten sind keine Vertrauensgrundlage. Sich berührende oder überlappende
+geschlossene Konturen werden bei gemeinsamer Planung abgewiesen. Beide gewählten
+Außenprofile müssen einen vollständigen Umlauf beschreiben. Pro Elternpaar müssen
+gleich viele Kinder vorhanden sein. `routing.match_children()` minimiert die Summe
+der quadrierten Abstände ihrer Flächenschwerpunkte, normiert auf die jeweilige
+Eltern-Boundingbox (ungarisches Verfahren). Die Zuordnung ist geometrisch, keine
+semantische Erkennung von Formmerkmalen. Sie wird rekursiv auch auf Inseln angewendet.
+
+Jedes Konturpaar wird einzeln synchronisiert. Die gemeinsame Parametrisierung teilt
+die echten Eckabschnitte gleichmäßig auf; innerhalb eines Abschnitts gilt die
+normierte Bogenlänge. Dadurch bleiben beide Drahtenden und Nenn-/Abbrandbahn
+beim Verschieben eines Übergangs korrespondierend.
+Für DXF-/Altdaten werden die bisherigen nichtkollinearen Ecken auch zur
+Übertragung auf die Abbrandkontur verwendet. Der Außenstart wird innerhalb
+desselben Eckabschnitts auf den Offset abgebildet; numerisch doppelte Punkte
+an einem prozentual gewählten Eckstart werden vor der Zuordnung entfernt.
+Die Außenkorrektur wechselt
+mit der Verschachtelung zu Innenkorrektur und zurück; `center` belässt alle Umläufe
+auf der Kontur. Kollaps- und Achsraumprüfungen gelten für jeden Umlauf.
+
+Verbindungskandidaten entstehen aus nächsten Randpunkten beider Stirnflächen,
+Stützpunkten und zusätzlichen Parameterproben. Kurze geradlinige Kandidaten werden
+zuerst geprüft; innerhalb der Importauflösung gleichwertige Längen bevorzugen
+einen Übergang nahe dem Konturanfang. Das ergibt beim konzentrischen Ring einen
+radialen Zugang am Anfang. Es ist eine lokale Kandidatensuche ohne Nachweis eines
+globalen Optimums. In 21 Querschnitten werden Nenn- und Abbrandgeometrie geprüft:
+Kinder müssen vollständig und ohne Berührung innerhalb ihrer Eltern liegen,
+Geschwister bleiben getrennt. Schlitze dürfen die Elternkontur nicht verlassen,
+kein Lochinneres vorzeitig durchqueren und keine andere Verbindung kreuzen.
+Manuelle Schlitze werden zuerst berücksichtigt, automatische daran vorbeigeplant.
+
+`routing.stitch()` baut den durchgehenden Weg auf: auf der Elternkontur bis zum
+Übergang, geradlinig zum Kind, dessen vollständiger Umlauf samt weiterer Abstecher,
+exakt über dieselbe Verbindung zurück und auf der Elternkontur weiter. Die bewusst
+rückverfolgten Schlitze sind kein einfacher Polygonring; deshalb erfolgt die
+Flächenprüfung auf den einzelnen Umläufen und der Verschachtelung. Jeder Schlitz
+bleibt als Schnitt im Werkstück. Höchstens 20000 Bewegungspunkte im gemeinsamen
+Materialweg; die Begrenzung auf 6000 Punkte je synchronisiertem Umlauf bleibt bestehen.
+Der gesamte Materialweg durchläuft die vorhandene Achsprojektion, Raumprüfung,
+G-Code-Ausgabe und Rückprüfung mit G1/F und eingeschalteter Heizung.
+
+Manuelle Parameter stehen in `bridges: [{xy_contour, uv_contour, parent, child}]`;
+Konturindizes sind ganzzahlig, Positionen reichen von 0 bis 100. Ungültige,
+doppelte oder nicht mehr zugehörige Einträge ergeben HTTP 400. Die Antwort enthält
+`contour_count`, `bridges` mit Nenn-/Abbrand-Endpunkten, Zuordnung und manueller
+Kennzeichnung sowie `route_contours` mit den einzeln parametrisierten Umläufen.
+Diese Führungsdaten dienen der Vorschau und Griffprojektion, nicht einer zweiten
+Planung im Browser. Prozentwerte der Übergänge folgen der gemeinsamen
+Eckabschnittsparametrisierung und sind unabhängig von Start-/End-Weganteilen.
+
+`bridges.js` hält nur manuelle relative Positionen. Rosa Griffe rasten auf den
+zugehörigen Umläufen ein, auch in räumlicher Ansicht; Regler bieten eine
+Tastaturalternative. Beide Drahtenden werden gemeinsam entlang ihrer Zuordnung
+verstellt. Escape/Pointerabbruch stellt den vorherigen Entwurf wieder her. Jede
+Änderung verwirft Export/Programm und wird mit dem bestehenden Revisionsschutz
+neu geprüft. Während einer ungültigen Anpassung bleiben Führungsdaten und Regler
+zur Korrektur verfügbar; ihre gestrichelte Vorschau ist keine Freigabe. Datei-,
+Kontur-, Start-/End-, Richtungs- oder Profilübernahmewechsel verwerfen Anpassungen;
+Platzierung und Skalierung erhalten die relativen Positionen. Es erfolgt keine
+Speicherung der Lochverbindungen im Browserspeicher.
 
 Der automatische Zugang erhält die korrespondierenden Konturstarts/-enden.
 Er sucht je Ein- und Ausfahrt einen gemeinsamen Punkt beider Blockstirnflächen:
@@ -290,7 +362,8 @@ die jeweils vollständige Kontur geprüft. Bei geschlossenen Konturen darf die
 Gerade das um 1e-7 mm verkleinerte Polygon nicht berühren; Randberührung ist erlaubt.
 Bei offenen Konturen werden die letzten 1e-6 mm des Zugangs für den erlaubten
 Endpunktkontakt ausgenommen. Ohne gültigen Kandidaten erfolgt ein Fehler mit
-Hinweis auf Start-/Endänderung oder manuelle Zugänge. Innenkonturen bleiben manuell.
+Hinweis auf Start-/Endänderung oder manuelle Zugänge. Einzeln gewählte Innenkonturen
+im Modus `inner` bleiben bei manuellen Randzugängen.
 
 Für Eintrittskandidaten prüft die Automatik zusätzlich eine freie Kaltanfahrt
 mit 10 mm Heizvorlauf. Sie bevorzugt unter den gültigen Kandidaten die mit

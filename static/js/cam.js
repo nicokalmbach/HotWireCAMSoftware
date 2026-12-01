@@ -69,10 +69,12 @@ function planningData() {
         data[input.name] = input.type === 'checkbox' ? input.checked : numeric ? (input.value === '' ? null : Number(input.value)) : input.value;
     }
     if (sameProfile.checked) data.uv_contour = form.elements.xy_contour.value;
+    data.bridges = form.elements.include_holes.checked ? bridgeOverrides.map(item => ({...item})) : [];
     return data;
 }
 function showResult(dataResult) {
     result = dataResult;
+    rememberBridges(result);
     if (form.elements.auto_access.checked && result.access_enabled) {
         for (const [phase, point] of [['entry',result.sections[0]],['exit',result.sections.at(-1)]]) {
             for (const [i,axis] of [...'xyuv'].entries()) form.elements[phase+'_'+axis].value = point[i];
@@ -114,11 +116,12 @@ function scheduleLivePlan() {
     }, 250);
 }
 
-function invalidate() {
+function invalidate(keepBridges=false) {
     clearTimeout(liveTimer); liveAbort?.abort();
     revision++;
     placementState = 'idle'; placementMessage = '';
     result = null;
+    if (!keepBridges) bridgePreview = null;
     if (form.elements.auto_access.checked && !form.elements.access.checked) {
         accessPick = null;
         document.querySelectorAll('#access-fields input').forEach(input => {input.value = '';});
@@ -142,6 +145,7 @@ async function responseJSON(response) {
     return data;
 }
 function setProfile(name, data, filename) {
+    clearBridgeEdits();
     profiles[name] = data;
     filenames[name] = filename;
     renderProfile(name, data, filename);
@@ -161,9 +165,17 @@ function renderProfile(name, data, filename) {
         const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
         const option = document.createElement('option');
         option.value = i;
-        option.textContent = `${i+1}: ${closed ? 'geschlossen' : 'offen'} · ${(Math.max(...xs)-Math.min(...xs)).toFixed(2)} × ${(Math.max(...ys)-Math.min(...ys)).toFixed(2)} mm`;
+        let depth = 0, parent = data.parents?.[i];
+        while (parent != null && depth < data.contours.length) {depth++; parent = data.parents[parent];}
+        const role = closed ? (depth % 2 ? 'Loch' : depth ? 'Insel' : 'Außenkontur') : 'offen';
+        option.textContent = `${i+1}: ${closed ? 'geschlossen · ' : ''}${role} · ${(Math.max(...xs)-Math.min(...xs)).toFixed(2)} × ${(Math.max(...ys)-Math.min(...ys)).toFixed(2)} mm`;
         select.append(option);
     });
+    if (data.parents) {
+        const roots = data.contours.map((points,i) => ({i, area:Math.abs(points.slice(1).reduce((sum,p,j) => sum+points[j][0]*p[1]-p[0]*points[j][1],0))}))
+            .filter(item => data.parents[item.i] == null).sort((a,b) => b.area-a.area);
+        if (roots.length) select.value = roots[0].i;
+    }
     select.disabled = false;
     document.querySelector(`#info-${name}`).textContent = `${filename} · ${data.contours.length} Kontur(en). ${data.notes.join(' ')}`;
 }
@@ -183,6 +195,7 @@ function updateSharedProfile() {
     draw();
 }
 sameProfile.addEventListener('change', () => {
+    clearBridgeEdits();
     if (sameProfile.checked) separateUVContour = document.querySelector('#contour-uv').value || '0';
     invalidate();
     updateSharedProfile();
@@ -226,7 +239,7 @@ async function loadProfile(name, file) {
         if (name === 'uv' && sameProfile.checked) {
             statusText.textContent='UV verwendet gerade die XY-Datei. Für eine eigene UV-Datei „Dieses Profil für beide Seiten verwenden“ abwählen.'; return;
         }
-        invalidate(); profiles[name] = null;
+        clearBridgeEdits(); invalidate(); profiles[name] = null;
         filenames[name] = '';
         if (name === 'xy' && sameProfile.checked) updateSharedProfile();
         const generation = ++generations[name];
@@ -297,6 +310,7 @@ form.addEventListener('input', event => {
     if(event.target.closest('#vorschau, .layout-controls')) return;
     const match = event.target.name?.match(/^(xy|uv)_(x|y|scale)$/);
     if (match) coupleCenters(match[1]);
+    if (/^(xy|uv)_(contour|start|end|reverse)$/.test(event.target.name) || event.target.name === 'include_holes') clearBridgeEdits();
     updateBlockDistances(); invalidate();
 });
 function updateAccess() {
@@ -405,6 +419,7 @@ document.addEventListener('keydown', event => {
 });
 form.addEventListener('change', event => {
     if(event.target.closest('#vorschau, .layout-controls')) return;
+    if (/^(xy|uv)_(contour|start|end|reverse)$/.test(event.target.name) || event.target.name === 'include_holes') clearBridgeEdits();
     if (event.target === form.elements.access && event.target.checked) form.elements.auto_access.checked = false;
     if (event.target === form.elements.auto_access && event.target.checked) form.elements.access.checked = false;
     updateAccess(); invalidate();
@@ -466,8 +481,10 @@ function draw() {
         access,accessEnabled:form.elements.access.checked,
         accessPick:accessPick ? {...accessPick, side:accessSide.value, plane:accessPlane()}
             : accessDrag ? {phase:accessDrag.phase,plane:accessDrag.plane,point:null} : null,
-        placementState, fixedTransform:dragging?.transform || accessDrag?.transform});
+        bridges:bridgeScene(), selectedBridge:document.querySelector('#bridge-select').value,
+        placementState, fixedTransform:dragging?.transform || accessDrag?.transform || bridgeDrag?.transform});
     updateAccessPlacement();
+    updateBridgeControls();
     const outside=block && visibleProfiles.some(p=>p.contours.some(c=>c.some(([x,y])=>x < -bw/2 || x > bw/2 || y < 0 || y > bh)));
     const summary=!room ? 'Maschinenmaße eingeben.' : !block ? 'Arbeitsraum sichtbar. Gültige Blockmaße eingeben.'
         : `Block ${bw} × ${bh} × ${bs} mm. Abstand links/rechts zu den Achsebenen jeweils ${block.z0} mm; X/U je Seite ${(width-bw)/2} mm; oben ${height-bh} mm. ${visibleProfiles.length} Profilseite(n) eingefügt. ${outside?'Achtung: Nennkontur liegt außerhalb des Blocks. ':''}${result?'Geprüfter Drahtweg mit Start und Ende sichtbar.':'Konturentwurf, noch kein geprüfter Drahtweg.'}`;
@@ -555,9 +572,10 @@ function finishAccessDrag(event, cancel=false) {
 }
 canvas.addEventListener('pointerdown', event => {
     suppressAccessClick = false;
+    if (beginBridgeDrag(event)) return;
     if (accessPick) {canvas.focus({preventScroll:true}); return;}
     if (event.button !== 0) return;
-    if (accessDrag || dragging) return;
+    if (accessDrag || dragging || bridgeDrag) return;
     const handle = hitAccessHandle(event);
     if (handle) {
         if (accessSide.value !== 'both') accessSide.value = handle.side;
@@ -584,12 +602,13 @@ canvas.addEventListener('pointerdown', event => {
     canvas.setPointerCapture(event.pointerId); canvas.classList.add('moving'); event.preventDefault();
 });
 canvas.addEventListener('pointermove', event => {
+    if (bridgeDrag) {moveBridgeDrag(event); return;}
     if (accessDrag) {moveAccessDrag(event); return;}
     if (accessPick && canvas.workspaceTransform?.block) {
         accessPick.point = accessCanvasPoint(event);
         draw(); return;
     }
-    canvas.classList.toggle('can-move-access', Boolean(hitAccessHandle(event)));
+    canvas.classList.toggle('can-move-access', Boolean(hitAccessHandle(event) || hitBridgeHandle(event)));
     if (!dragging || event.pointerId !== dragging.id) return;
     const [x,y] = canvasPoint(event), d = dragging;
     form.elements[d.name+'_x'].value = (d.left+(x-d.start[0])/d.transform.scale).toFixed(4);
@@ -608,6 +627,9 @@ canvas.addEventListener('lostpointercapture', finishDrag);
 canvas.addEventListener('pointerup', event => finishAccessDrag(event));
 canvas.addEventListener('pointercancel', event => finishAccessDrag(event,true));
 canvas.addEventListener('lostpointercapture', event => finishAccessDrag(event,true));
+canvas.addEventListener('pointerup', event => finishBridgeDrag(event));
+canvas.addEventListener('pointercancel', event => finishBridgeDrag(event,true));
+canvas.addEventListener('lostpointercapture', event => finishBridgeDrag(event,true));
 canvas.addEventListener('pointerleave', () => {
     canvas.classList.remove('can-move-access');
     if (accessPick) {accessPick.point = null; draw();}
@@ -618,6 +640,7 @@ canvas.addEventListener('click', event => {
     placeAccessPoint(accessCanvasPoint(event));
 });
 canvas.addEventListener('keydown', event => {
+    if (bridgeDrag) return;
     const directions = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]};
     if (accessPick) {
         const {room, block} = canvas.workspaceTransform;
@@ -673,6 +696,7 @@ download.addEventListener('click', () => {
     setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 document.querySelector('#demo').addEventListener('click', () => {
+    clearBridgeEdits();
     if (accessDrag) finishAccessDrag(null,true);
     accessPick = null;
     document.querySelectorAll('#access-fields input').forEach(input => {input.value = '';});
@@ -696,4 +720,5 @@ document.querySelector('#demo').addEventListener('click', () => {
 });
 updateBlockDistances();
 updateAccess();
+initializeBridges();
 draw();

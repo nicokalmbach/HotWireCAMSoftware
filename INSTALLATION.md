@@ -74,7 +74,7 @@ python app.py
 
 1. Die Startseite zeigt „HotWireCamSoftware“ an.
 2. Gestaltung und Navigation werden dargestellt.
-3. Die Fußzeile zeigt die Versionsnummer aus `version.py` (aktuell `0.2.7`).
+3. Die Fußzeile zeigt die Versionsnummer aus `version.py` (aktuell `0.2.8`).
 4. „Demobeispiel laden“ wählen: Block, Bemaßung und importierte Konturen erscheinen
    sofort unter den Blockeingaben. Blocklänge ändern und beide Abstände prüfen.
 5. „Seitenschnitt XY“ oder „Seitenschnitt UV“ wählen und das Profil ziehen oder
@@ -108,6 +108,15 @@ python app.py
    „DXF-Importoptionen“ vor dem Import setzen. Maße und Schnittparameter eingeben
    und den Weg berechnen; eine Mindestsegmentzahl wird nicht mehr abgefragt.
    Alle Beispielwerte sind Demodaten.
+   Für den gemeinsamen Lochschnitt alternativ `examples/profil_ring_200_100.svg`
+   als XY laden und „Dieses Profil für beide Seiten verwenden“ aktivieren. Der
+   Block muss einschließlich Abbrand größer als das 200-mm-Profil sein.
+   „Innenkonturen mit ausschneiden“ eingeschaltet lassen: Außenkreis, Lochkreis
+   und rosa Verbindung mit identischem Hin-/Rückweg prüfen. Die Übergangsgriffe
+   auf der Kontur ziehen oder beide Regler bedienen; Profile dürfen sich dabei
+   nicht verschieben. Escape/Pointerabbruch, Rückkehr zur Automatik und die
+   Exportsperre bei einer durch das Loch laufenden Verbindung ausprobieren.
+   Einzelne Teilschnitte benötigen die abgewählte Lochoption.
 7. Ein Export benötigt zusätzlich den realen S-Maximalwert und ein passendes,
    bestätigtes Steuerungsprofil. Ohne diese Angaben bleibt die Vorschau verfügbar.
    G-Code prüfen: Start X0/Y0/U0/V0 am zuvor per Kontaktschalter gesetzten
@@ -186,6 +195,11 @@ Zusätzlich geprüft werden automatische Ausgangspunkte, getrennt greifbare
 Ein-/Ausfahrt, Ziehen im räumlichen Modell und Seitenschnitt, Erhalt des anderen
 Zugangs und der Drahtneigung, Griffklick mit anschließender Punktwahl,
 Pointerabbruch/Escape, Rückkehr zur Automatik und neue Vorschläge nach Profiländerung.
+Seit 0.2.8 prüfen Python-Tests gemeinsame Lochwege, entgegengesetzte Offsets,
+mehrere Löcher, verschachtelte Inseln, räumliche Zuordnung, ungültige Schlitze
+und den Import des Ringbeispiels bis zum rückgeprüften G-Code. Die Browserprüfung
+ergänzt Regler, Griffziehen auf beiden Ansichten, identischen Rückweg, Exportsperren,
+Abbruch/Automatik, Profilerhalt, Konturauswahl und mobile Darstellung.
 Browser-Sandboxrestriktionen können ihren Start verhindern.
 Dann die oben beschriebenen Schritte manuell im Browser prüfen.
 

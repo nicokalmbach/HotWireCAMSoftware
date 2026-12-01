@@ -19,6 +19,7 @@ async function waitFor(check) {
 }
 /* LAYOUT_CHECKS */
 /* ACCESS_CHECKS */
+/* HOLE_CHECKS */
 document.querySelector('iframe').onload = async function() {
     this.onload = null;
     try { await checkLayout(this); }
@@ -277,13 +278,15 @@ document.querySelector('iframe').onload = async function() {
         if(!drawnLabels.some(text=>text.includes('Einfahrt')) || !drawnLabels.some(text=>text.includes('Ausfahrt'))) throw new Error('Ein-/Ausfahrt nicht markiert');
         await checkAccessPlacement(this);
         await checkAutomaticAccess(this);
+        await checkHoles(this);
         if(failures.length) throw new Error(failures.join(';'));
-        output.textContent='PASS: Automatische Ein-/Ausfahrt als Ausgangslage, Griffe ziehen oder per Klick versetzen, übrige Punkte erhalten, gemeinsame/getrennte XY-/UV-Bearbeitung, Automatik wiederherstellen, Abbruch und Profiländerungen; bestehende Import-/Layout-/CAM-Prüfungen';
+        output.textContent='PASS: Ring und mehrere Innenkonturen automatisch schneiden, Übergänge per Regler und räumlichem/seitlichem Griffziehen verschieben, identischer Rückweg, Exportsperre bei ungültigem Schlitz, Automatik/Abbruch, mobile Darstellung; bestehende Import-/Layout-/CAM-/Zugangsprüfungen';
     } catch(error) { output.textContent='FAIL: '+error.message+' | '+d.querySelector('#status').textContent; }
 };
 </script></body></html>'''
 HARNESS = HARNESS.replace('/* LAYOUT_CHECKS */', pathlib.Path(__file__).with_name('layout_checks.js').read_text(encoding='utf-8'))
 HARNESS = HARNESS.replace('/* ACCESS_CHECKS */', pathlib.Path(__file__).with_name('access_checks.js').read_text(encoding='utf-8'))
+HARNESS = HARNESS.replace('/* HOLE_CHECKS */', pathlib.Path(__file__).with_name('hole_checks.js').read_text(encoding='utf-8'))
 
 
 def main():
@@ -296,6 +299,9 @@ def main():
     if not edge.exists():
         raise SystemExit('Browser nicht gefunden; Browserprüfung manuell durchführen.')
     app.add_url_rule('/_ui_test', view_func=lambda: HARNESS)
+    app.add_url_rule('/_ui_ring.svg', '_ui_ring', view_func=lambda: (
+        (pathlib.Path(__file__).resolve().parents[1]/'examples'/'profil_ring_200_100.svg').read_text(encoding='utf-8'),
+        200, {'Content-Type':'image/svg+xml'}))
     server = make_server('127.0.0.1', 0, app, threaded=True)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -305,7 +311,7 @@ def main():
         with tempfile.TemporaryDirectory(dir=temp_root) as profile:
             result = subprocess.run([str(edge), '--headless', '--disable-gpu', '--no-first-run',
                 '--no-default-browser-check', '--disable-extensions', '--disable-background-networking',
-                '--user-data-dir='+profile, '--dump-dom', '--virtual-time-budget=15000',
+                '--user-data-dir='+profile, '--dump-dom', '--virtual-time-budget=30000',
                 f'http://127.0.0.1:{server.server_port}/_ui_test'],
                 capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=45)
             import re

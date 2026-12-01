@@ -6,7 +6,9 @@ function drawWorkspace(canvas, scene) {
     const {room, block, profiles, result, view, step, showNominal, access} = scene;
     canvas.workspaceTransform = null;
     canvas.accessHandles = [];
+    canvas.bridgeHandles = [];
     canvas.classList.remove('has-access-handles');
+    canvas.classList.remove('has-bridge-handles');
     canvas.classList.toggle('can-move', view !== 'wire');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle='#101923';ctx.fillRect(0,0,canvas.width,canvas.height);
@@ -131,6 +133,30 @@ function drawWorkspace(canvas, scene) {
         }
         canvas.classList.toggle('has-access-handles',canvas.accessHandles.length > 0);
     }
+    function drawBridgeHandles() {
+        if (!block) return;
+        const factor = Math.max(1,canvas.width/Math.max(1,canvas.getBoundingClientRect().width));
+        const selected = scene.selectedBridge || scene.bridges?.[0]?.id;
+        for (const bridge of scene.bridges || []) {
+            const active = bridge.id === selected, color = '#f28cc4';
+            for (const [side,offset,z] of [['xy',0,block.z0],['uv',2,block.z1]]) {
+                if (!visible(side)) continue;
+                const points = bridge.path.map(p => project(p[offset],p[offset+1],z));
+                stroke(points,color,!result,active ? 3.5 : 1.5);
+                if (!active) continue;
+                for (const [i,end] of ['parent','child'].entries()) {
+                    const screen = points[i], r = 6*factor;
+                    ctx.fillStyle = '#101923'; ctx.strokeStyle = color; ctx.lineWidth = 2;
+                    ctx.fillRect(screen[0]-r,screen[1]-r,2*r,2*r);
+                    ctx.strokeRect(screen[0]-r,screen[1]-r,2*r,2*r);
+                    canvas.bridgeHandles.push({id:bridge.id,end,side,screen});
+                }
+                const center = points[0].map((p,i) => (p+points[1][i])/2);
+                label(`Lochverbindung ${side.toUpperCase()} · Hin-/Rückweg`,[center[0],center[1]-14],color);
+            }
+        }
+        canvas.classList.toggle('has-bridge-handles',canvas.bridgeHandles.length > 0);
+    }
     const machineZero=result?.machine_zero || scene.machineZero;
     if (machineZero?.every(Number.isFinite)) {
         for(const [name,offset,z] of [['xy',0,0],['uv',2,span]]) if(visible(name)) {
@@ -174,7 +200,7 @@ function drawWorkspace(canvas, scene) {
             }
         }
     }
-    if(!result) {drawAccessHandles();flushLabels();return;}
+    if(!result) {drawAccessHandles();drawBridgeHandles();flushLabels();return;}
     const {z_xy:z0,z_uv:z1}=result.room;
     const count=result.sections.length;
     const accessEnabled=result.access_enabled;
@@ -222,5 +248,5 @@ function drawWorkspace(canvas, scene) {
         const p=scene.playback?.axes;
         if(p) stroke([project(p[0],p[1],0),project(p[2],p[3],span)],scene.playback.heated?'#ff9650':'#8bbbe8',false,3);
     }
-    drawAccessHandles();flushLabels();
+    drawAccessHandles();drawBridgeHandles();flushLabels();
 }

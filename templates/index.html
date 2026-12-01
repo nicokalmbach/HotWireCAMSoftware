@@ -9,6 +9,7 @@
     <script src="{{ url_for('static', filename='js/layout.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/workspace.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/program.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/bridges.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/cam.js') }}" defer></script>
 </head>
 <body>
@@ -190,7 +191,16 @@
                     <p class="helper" id="access-pick-help" role="status" aria-live="polite">Ein-/Ausfahrt werden automatisch vorgeschlagen. Grüne und violette Griffe ziehen oder anklicken und anschließend einen neuen Punkt im Modell wählen.</p>
                     <p class="helper" id="access-point-summary" aria-live="polite"></p>
                 </div>
-                <canvas id="preview" width="1100" height="650" tabindex="0" role="img" aria-describedby="drop-help access-pick-help workspace-summary placement-feedback" aria-label="Arbeitsraum mit Block, Maßen, Profilen und Drahtweg"></canvas>
+                <div class="access-placement" id="bridge-tools" hidden>
+                    <div class="access-toolbar">
+                        <label>Lochverbindung<select id="bridge-select" aria-label="Lochverbindung auswählen"></select></label>
+                        <label>Übergang auf übergeordneter Kontur<input id="bridge-parent" type="range" min="0" max="100" step="0.1"><output id="bridge-parent-value"></output></label>
+                        <label>Übergang auf Innenkontur<input id="bridge-child" type="range" min="0" max="100" step="0.1"><output id="bridge-child-value"></output></label>
+                        <button class="button button-muted" type="button" id="reset-bridges">Lochverbindungen automatisch</button>
+                    </div>
+                    <p class="helper" id="bridge-help" role="status" aria-live="polite">Rosa Griffe entlang der Konturen ziehen oder die Regler verwenden. XY und UV bleiben einander zugeordnet. Jede Verbindung wird als Schlitz hin und auf demselben Weg zurück geschnitten.</p>
+                </div>
+                <canvas id="preview" width="1100" height="650" tabindex="0" role="img" aria-describedby="drop-help access-pick-help bridge-help workspace-summary placement-feedback" aria-label="Arbeitsraum mit Block, Maßen, Profilen und Drahtweg"></canvas>
             </div>
             <p id="placement-feedback" class="helper" role="status" aria-live="polite"></p>
             <p class="helper" id="workspace-summary" aria-live="polite"></p>
@@ -211,8 +221,10 @@
             </section>
             <section class="panel settings-panel workspace-panel" id="zugang" data-layout-id="access" data-layout-width="full">
                 <div class="panel-heading"><h2>Werkzeug: Ein- und Ausfahrt / Löcher</h2></div>
+                    <label class="check"><input type="checkbox" name="include_holes" id="include-holes" checked> Innenkonturen mit ausschneiden</label>
+                    <p class="helper">Enthaltene geschlossene Konturen werden automatisch zugeordnet und in einem durchgehenden Drahtweg geschnitten. Die Planung wählt kurze Verbindungen, schneidet jede Innenkontur vollständig und fährt denselben Schlitz zurück. Außen- und Innenkonturen erhalten entgegengesetzte Abbrandkorrekturen. Rosa Übergangsgriffe in der Vorschau oder die dortigen Regler verschieben die Verbindung. Der Schlitz bleibt im Bauteil. Beide Außenprofile müssen eine volle Runde beschreiben; für einen einzelnen Teilschnitt diese Option abwählen.</p>
                     <label class="check"><input type="checkbox" name="auto_access" id="auto-access" checked> Eintritt und Austritt am Blockrand automatisch bestimmen</label>
-                    <p class="helper">Wählt kurze gerade Zugänge von oben oder seitlich zum eingestellten Konturstart/-ende, ohne das Bauteil vorzeitig zu durchqueren. Die aufliegende Unterseite ist gesperrt. Kontur und Abbrand müssen in den Block passen. G0 fährt mit ausgeschalteter Heizung zum Einschaltpunkt 10 mm außerhalb der Eintrittsfläche; nach M3/S fährt G1 diese Luftstrecke mit Schnittvorschub zur Rohteilkante und anschließend ins Material. Der nötige Freiraum wird geprüft. Für Innenkonturen manuelle Zugangspunkte verwenden.</p>
+                    <p class="helper">Wählt kurze gerade Zugänge von oben oder seitlich zum eingestellten Konturstart/-ende, ohne das Bauteil vorzeitig zu durchqueren. Die aufliegende Unterseite ist gesperrt. Kontur und Abbrand müssen in den Block passen. G0 fährt mit ausgeschalteter Heizung zum Einschaltpunkt 10 mm außerhalb der Eintrittsfläche; nach M3/S fährt G1 diese Luftstrecke mit Schnittvorschub zur Rohteilkante und anschließend ins Material. Der nötige Freiraum wird geprüft. Ein einzeln gewähltes Loch im Modus „Loch / Innenkontur“ benötigt weiterhin manuelle Zugangspunkte.</p>
                     <label class="check"><input type="checkbox" name="access" id="access"> Manuelle geradlinige Ein- und Ausfahrt verwenden</label>
                     <p class="helper">Zuerst bestimmt die Automatik passende Ein-/Ausfahrten. Zum Anpassen die grünen oder violetten Griffe im Modell ziehen, oder einen Griff bzw. „Einfahrt versetzen“ / „Ausfahrt versetzen“ wählen und eine neue Stelle anklicken. Erst die übernommene Änderung aktiviert den manuellen Zugang; die übrigen vorgeschlagenen Punkte bleiben erhalten. Beide Drahtenden lassen sich gemeinsam oder auf XY und UV einzeln bearbeiten. „Automatik wiederherstellen“ berechnet neue Vorschläge. Für Innenkonturen ohne automatischen Vorschlag die Punkte direkt im Modell setzen.</p>
                     <p class="helper">Für einen Export muss der manuelle Startpunkt von außen erreichbar sein; bei weniger als 10 mm Abstand wird davor ein Heizvorlauf ergänzt. Weiter außen liegende Startpunkte bleiben erhalten und schalten entsprechend früher ein. Innere Einfädelpunkte allein ermöglichen keine Kaltanfahrt. Ein-/Austritt unten ist gesperrt. Die Verbindung zur Kontur schneidet mit; Zugänglichkeit selbst prüfen.</p>
@@ -244,7 +256,7 @@
                     </div>
                     <label class="check"><input type="checkbox" name="{{ name }}_reverse"> Laufrichtung umkehren</label>
                     {% if name == 'uv' %}
-                    <p class="helper">Position = untere linke Ecke der gesamten Datei. Positions- und Skalierungsänderungen führen die andere Seite mit, sodass die Mittelpunkte der Dateiausdehnungen übereinstimmen. Geschlossene Konturen beginnen am importierten Anfang und laufen gegen den Uhrzeigersinn. Start/Ende sind Weganteile nach Richtungswahl; gleiche Werte ergeben eine volle Runde. Ein Auftrag bearbeitet ein gewähltes Konturpaar; Innenkonturen separat planen.</p>
+                    <p class="helper">Position = untere linke Ecke der gesamten Datei. Positions- und Skalierungsänderungen führen die andere Seite mit, sodass die Mittelpunkte der Dateiausdehnungen übereinstimmen. Geschlossene Konturen beginnen am importierten Anfang und laufen gegen den Uhrzeigersinn. Start/Ende sind Weganteile nach Richtungswahl; gleiche Werte ergeben eine volle Runde. Mit „Innenkonturen mit ausschneiden“ umfasst der Auftrag auch die enthaltenen Konturen. Getrennte, danebenliegende Außenkonturen bleiben separat auswählbar.</p>
                     {% endif %}
                 </section>
             {% endfor %}

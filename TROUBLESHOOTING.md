@@ -34,7 +34,11 @@ Der Installer überschreibt keine vorhandenen Benutzer, Installationen oder Dien
 | Zwischenquerschnitt kollabiert oder überschneidet sich | Korrespondierende Startpunkte, Endpunkte und Laufrichtungen beider Profile prüfen. Unterschiedliche Ausgangspunkte können einen verdrehten Drahtweg erzeugen. |
 | Eckzuordnung nicht eindeutig | Beide Schnittverläufe benötigen gleich viele echte Ecken in korrespondierender Reihenfolge. Start/Ende und Laufrichtung prüfen. SVG-Kreise und SVG-Kurven dürfen seit der Korrektur unterschiedlich viele Stützpunkte haben. Server nach dem Update neu starten, Seite neu laden und beide SVG-Dateien erneut importieren, um die neuen Eckinformationen zu erhalten. DXF und alte Profildaten ohne Eckinformationen zählen weiterhin nichtkollineare Stützpunkte als Ecken; reine Linienpolygone liefern keine ursprünglichen Kurveninformationen. Zusätzliche Punkte auf geraden Kanten sind unkritisch. Die Prüfung gilt auch nach Abbrandkorrektur und für vollständige Konturen bei Teilschnitten. |
 | Export bleibt deaktiviert | Automatische Geometrieprüfung abwarten oder „Schneidweg berechnen“ wählen. Für Export zusätzlich S-Maximum und passendes Steuerungsprofil eintragen/bestätigen. Fehlende Angaben oder ein Fehler verwerfen den vorherigen Export. |
-| Innenkontur wird abgewiesen | Unter „Arbeitsraum & Drahtweg“ Einfahrt und Ausfahrt für beide Seiten im Modell setzen. Ein innerer Einfädelpunkt allein ist kalt ab Maschinennullpunkt nicht erreichbar und erlaubt nur die Schnittvorschau. Für den Export einen außen erreichbaren Start/Austritt und gegebenenfalls einen separat geplanten Zugangsschlitz vorsehen; Innenzugänge werden nicht automatisch geplant. |
+| Loch wird nicht mitgeschnitten | Außenkontur wählen und „Innenkonturen mit ausschneiden“ aktivieren (Standard ab 0.2.8). Das Loch muss als eigene geschlossene, vollständig enthaltene Kontur vorliegen; die Auswahl kennzeichnet importierte Löcher. Beide Außenprofile auf volle Runde einstellen. Ein Ringbeispiel steht unter `examples/profil_ring_200_100.svg`. |
+| Lochzuordnung / Konturen berühren oder überschneiden sich | XY und UV benötigen gleich viele Kinder je Elternkontur, passende Eckfolgen und dieselbe Verschachtelung. Geschlossene Konturen dürfen sich weder berühren noch überlappen. Die automatische Zuordnung folgt der relativen Schwerpunktlage; bei stark abweichenden Anordnungen die Dateien anpassen oder einzelne Konturen mit deaktivierter Lochoption planen. |
+| Manuelle Lochverbindung wird abgewiesen | Der Schlitz darf keine weitere Kontur oder Verbindung durchqueren. Die beiden Regler in der Vorschau bleiben zur Korrektur verfügbar; beide Endpunkte auf dieselbe gewünschte Seite verschieben oder „Lochverbindungen automatisch“ wählen. Schlitze werden nominal, nach Abbrand und in 21 Querschnitten geprüft. |
+| Nach einem Lochschnitt bleibt eine Linie im Bauteil | Der Zugang zum geschlossenen Loch wird mit heißem Draht geschnitten und auf demselben Weg zurückgefahren. Dieser Schlitz ist Bestandteil der Bahn. Seine Stelle lässt sich mit den rosa Griffen oder Reglern ändern. |
+| Einzeln gewählte Innenkontur wird abgewiesen | Im Modus „Loch / Innenkontur“ Einfahrt und Ausfahrt für beide Seiten im Modell setzen. Ein innerer Einfädelpunkt allein ist kalt ab Maschinennullpunkt nicht erreichbar und erlaubt nur die Schnittvorschau. Für einen gemeinsamen Export stattdessen die Außenkontur mit eingeschalteter Lochoption wählen; deren Verbindungsschlitz wird automatisch geplant. |
 | Fehlendes Modul ezdxf, shapely oder svgelements | Abhängigkeiten mit `.\.venv\Scripts\python.exe -m pip install -r requirements.txt` aktualisieren. |
 | ezdxf meldet fehlendes Cache-Verzeichnis | Der optionale Schriftcache kann in eingeschränkten Umgebungen nicht geschrieben werden. Für die hier unterstützten Geometrien wird kein Schriftcache benötigt; Text wird nicht importiert. |
 | Optionaler Browsertest startet nicht | Microsoft Edge muss am im Testskript angegebenen Standardpfad installiert sein. Bei Browser-/GPU-Sandboxfehlern die manuelle Funktionsprüfung aus INSTALLATION.md verwenden. |
@@ -141,6 +145,13 @@ Die anschließende Chrome-Prüfung der automatischen Vorschläge mit manueller
 Korrektur bestand ebenfalls außerhalb der Sandbox: Ziehgriffe, Erhalt der übrigen
 Vorschläge und der Drahtneigung, Griffklick zum Umsetzen, Pointerabbruch/Escape,
 Automatik-Rückkehr und Profiländerungen. Python weiterhin 60/62, bekannte Fehler unverändert.
+Für 0.2.8 bestehen 78 von 80 Python-Tests, darunter alle 18 neuen Prüfungen für
+gemeinsame Außen-/Innenkonturwege. Die zwei bereits vorab bestätigten Fehler
+bleiben offen. Die erweiterte Chrome-Prüfung für Ring und mehrere Löcher,
+Regler, räumliches/seitliches Ziehen, identischen Rückweg, Exportsperren,
+Abbruch/Automatik, Profilerhalt und mobile Darstellung bestand außerhalb der
+Sandbox. Ring-Seitenschnitt visuell kontrolliert. In der Sandbox scheiterte
+Chrome am GPU-Prozess. Keine Hardware-, physische Touch- oder LXC-Prüfung.
 
 Bei ungelösten Problemen die Python-Version, Anwendungsversion, ausgeführten Befehle,
 Fehlermeldung sowie erwartetes und tatsächliches Verhalten notieren. Keine Zugangsdaten

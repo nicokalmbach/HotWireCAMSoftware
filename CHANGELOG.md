@@ -7,6 +7,29 @@ keinen Versionswechsel.
 
 ## Unveröffentlicht
 
+### 0.2.8
+
+- Enthaltene geschlossene Konturen automatisch erkennen und zwischen XY/UV nach
+  relativer Lage zuordnen. Außenprofil, mehrere Löcher und verschachtelte Inseln
+  in einem durchgehenden Auftrag mit vollständigen Umläufen schneiden.
+- Kurze geradlinige Übergänge automatisch wählen, jedes Loch vollständig
+  umfahren und exakt denselben Schlitz zurückfahren. Abbrand wechselt zwischen
+  Außen-/Innenkonturen; Nenn- und Abbrandtopologie einschließlich Schlitzen in
+  21 Querschnitten prüfen. Ungültige Verbindungen verhindern den Export.
+- Rosa Übergangsgriffe im räumlichen Modell und Seitenschnitt sowie zwei
+  Tastaturregler ergänzen. Manuelle Positionen relativ erhalten, Abbruch und
+  Rückkehr zur Automatik; ungültige Anpassungen bleiben korrigierbar.
+- Lochoption standardmäßig aktiv, Einzelkontur-/Teilschnitt weiterhin wählbar.
+  Konturauswahl zeigt Außenkontur/Loch/Insel und wählt beim Import eine große
+  Außenkontur. Ringbeispiel mit 200 mm außen und 100 mm Loch ergänzt.
+- Version und betroffene Dokumentation auf 0.2.8 aktualisiert; keine neuen
+  Abhängigkeiten, kein Release oder Tag angelegt.
+- Prüfung: alle 18 neuen Python-Tests bestanden, insgesamt 78/80. Die vor der
+  Änderung bestätigten Fehler `test_partial_contour_start_end` und
+  `test_crossed_wire_surface` bleiben offen. Erweiterter Chrome-Test außerhalb
+  der Sandbox bestanden; Ringvorschau im Seitenschnitt visuell kontrolliert.
+  Keine Hardware-, physische Touch- oder LXC-Prüfung.
+
 ### 0.2.7
 
 - Automatische Ein-/Ausfahrten als Ausgangslage beibehalten und direkt greifbar
