@@ -1,6 +1,6 @@
 # Roadmap
 
-Die Anwendung trägt Version `0.2.8`. Sie berechnet bereits synchronisierte
+Die Anwendung trägt Version `0.2.9`. Sie berechnet bereits synchronisierte
 Vierachs-Drahtwege, erzeugt XYUV-G-Code und gibt den eigenen Export in der
 Vorschau wieder. Eine Verbindung zur Maschine, reale Achsbewegungen und
 Referenzfahrten sind noch nicht implementiert.
@@ -9,7 +9,7 @@ Die künftigen Versionsziele sind auf diesen Stand abgestimmt. Es sind geplante
 Meilensteine ohne festgelegte Termine; Schnittstelle und Zuständigkeiten müssen
 mit der Hardwaregruppe abgestimmt werden.
 
-## Bisheriger Stand bis 0.2.8
+## Bisheriger Stand bis 0.2.9
 
 Die Einträge bis 0.2.0 enthalten auch die ursprünglichen Hardwareziele. Ihre
 offenen Anteile werden in der künftigen Planung ab 0.3.0 weitergeführt.
@@ -27,6 +27,7 @@ offenen Anteile werden in der künftigen Planung ab 0.3.0 weitergeführt.
 | 0.2.6 | Bedienfelder selbst anordnen | Zehn Karten per Maus/Touch oder Tastatur umsortieren, volle/halbe Breite wählen, im Browser speichern, abbrechen und Standardlayout wiederherstellen |
 | 0.2.7 | Import und Segmentierung vereinfachen | Ein Dateiimport bei der Vorschau, Drag & Drop im Importbereich, Zentriersymbol und automatische Segmentanzahl aus beiden Profilen |
 | 0.2.8 | Außenkonturen und Löcher gemeinsam schneiden | Verschachtelung und räumliche Lochzuordnung, vollständige Innenumläufe mit passendem Abbrand, kurze automatisch gewählte Schlitze mit identischem Rückweg; Übergangspunkte per Griff oder Regler verschiebbar |
+| 0.2.9 | Kurze Anfahrt durch gemeinsame Startwahl | Alternative Konturstarts auf gleicher Höhe nach Kaltanfahrt, Heizvorlauf und Ein-/Ausfahrt wählen; identischer Zugangsschlitz, feste Starts wählbar und gewählten Umlaufbeginn bei manueller Zugangskorrektur erhalten |
 
 ## Künftige Versionsziele
 
@@ -45,7 +46,7 @@ X/Y bewegen ein Drahtende horizontal und vertikal, U/V das andere. 0.4.0
 betrifft das einzelne Verfahren und Referenzieren dieser realen Achsen; 0.5.0
 betrifft ihre koordinierte Ausführung durch die Maschinensteuerung. Die
 Vierachsplanung, Synchronisierung der Profile und G-Code-Wiedergabe sind bereits
-Teil des CAM-Stands 0.2.8.
+Teil des CAM-Stands 0.2.9.
 
 Fehlerbehandlung und passende Tests gehören zu jedem Umsetzungsschritt; 0.6.0
 vertieft den robusten Betrieb, 0.8.0 prüft das Zusammenspiel des Gesamtsystems.
@@ -63,7 +64,7 @@ Implementierung einer Thermiksimulation oder Drahtdurchhangkompensation.
 - G-Code-Dialekt, F-Vorschubinterpretation und M3/S/M5-Zuordnung zum Stromregler
   bestätigen; Maschinenmaße und Material-Abbrand praktisch ermitteln.
 
-## Umgesetzte CAM-Funktionen (Stand 0.2.8)
+## Umgesetzte CAM-Funktionen (Stand 0.2.9)
 
 Folgende lokale CAM-Funktionen sind bereits implementiert und bilden die
 Grundlage für die geplante Maschinenanbindung:
@@ -106,6 +107,10 @@ Grundlage für die geplante Maschinenanbindung:
   ohne Durchquerung des Bauteilinneren in 21 geprüften Querschnitten; vollständiger
   Materialschnitt einschließlich Abbrand im Block. Ein-/Austritt oben oder seitlich;
   die aufliegende Unterseite ist gesperrt.
+- Bei vollständigen geschlossenen Umläufen gemeinsame Startwahl auf gleicher
+  Höhe nach Gesamtweg aus Kaltanfahrt, Heizvorlauf und Ein-/Ausfahrt. Am
+  zentrierten Quadrat rechte statt linker Einfahrt und identischer Schlitz zum
+  Ausfahren; feste Starts weiterhin wählbar. Keine globale Wegoptimierung.
 - Maschinen-, Rohteilnullpunkt und Schnittstart getrennt. X/U-Kontakte positiv
   (Standard +Raumbreite/2, alternativ tatsächliche Schalterlage), Y/V unten.
   Jeder Export mit freier G0-Kaltanfahrt ab Maschinennullpunkt und anschließender

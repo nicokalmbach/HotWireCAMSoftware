@@ -74,7 +74,7 @@ python app.py
 
 1. Die Startseite zeigt „HotWireCamSoftware“ an.
 2. Gestaltung und Navigation werden dargestellt.
-3. Die Fußzeile zeigt die Versionsnummer aus `version.py` (aktuell `0.2.8`).
+3. Die Fußzeile zeigt die Versionsnummer aus `version.py` (aktuell `0.2.9`).
 4. „Demobeispiel laden“ wählen: Block, Bemaßung und importierte Konturen erscheinen
    sofort unter den Blockeingaben. Blocklänge ändern und beide Abstände prüfen.
 5. „Seitenschnitt XY“ oder „Seitenschnitt UV“ wählen und das Profil ziehen oder
@@ -87,6 +87,12 @@ python app.py
    darf nur seitlich oder oben liegen; Anfahrt zur linken Seite führt über den
    Block. Bei Bedarf tatsächliche positive Schalterlagen X/U eintragen;
    leere Felder verwenden +Raumbreite/2. „Schneidweg berechnen“ prüft sofort.
+   Mit einem zentrierten 200-mm-Quadrat in einem 300-mm-Block und ausreichend
+   Freiraum die standardmäßig aktive Option „Konturstart bei voller Runde für
+   kurze Anfahrt wählen“ prüfen: rechts oben einfahren und denselben Schlitz
+   zurückfahren. Abwählen stellt den festen SVG-Start wieder her. Die Auswahl
+   prüft Alternativen auf gleicher Starthöhe; offene Konturen und Teilschnitte
+   behalten ihre eingestellten Start-/Endpunkte.
    Start/Ende, Schieberegler und Wiedergabe ausprobieren. Für manuelle Zugänge
    die automatisch vorgeschlagenen grünen/violetten Griffe unter „Arbeitsraum &
    Drahtweg“ direkt ziehen oder per Griffklick bzw. „Einfahrt versetzen“ /
@@ -200,6 +206,11 @@ mehrere Löcher, verschachtelte Inseln, räumliche Zuordnung, ungültige Schlitz
 und den Import des Ringbeispiels bis zum rückgeprüften G-Code. Die Browserprüfung
 ergänzt Regler, Griffziehen auf beiden Ansichten, identischen Rückweg, Exportsperren,
 Abbruch/Automatik, Profilerhalt, Konturauswahl und mobile Darstellung.
+Seit 0.2.9 prüfen zusätzliche Python-Tests die gemeinsame Startwahl am 200-mm-Quadrat,
+Abbrand, Richtung, ungleiche Profile ohne SVG-Eckdaten, feste und manuell
+übernommene Starts, Teilschnitte, Heizfreiraum und erhaltene Lochverbindungen.
+Die Browserprüfung kontrolliert den rechten Quadratstart, das Abwählen der
+Startwahl und den erhaltenen Umlaufbeginn beim manuellen Versetzen eines Zugangs.
 Browser-Sandboxrestriktionen können ihren Start verhindern.
 Dann die oben beschriebenen Schritte manuell im Browser prüfen.
 

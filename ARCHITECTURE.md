@@ -190,6 +190,18 @@ Maschinennullpunkt zum Einschaltpunkt oder `null`; sie sind getrennt von
 eine fehlende freie Anfahrt/Ausfahrt als Exporthindernis, ohne die geometrische
 Schnittvorschau zu verwerfen. `start`/`end` bezeichnen weiterhin den
 Materialweg ab Zugang beziehungsweise bis Austritt, nicht den M3-Einschaltpunkt.
+
+Seit 0.2.9 aktiviert `auto_start: true` bei automatischem Randzugang und zwei
+vollständigen geschlossenen Umläufen die gemeinsame Startwahl auf gleicher
+nomineller Höhe. Die Oberfläche aktiviert diese Option standardmäßig; fehlt
+sie in einer API-Anfrage, bleiben die eingestellten Konturstarts erhalten.
+`contour_phase` in der Antwort ist der gewählte gemeinsame Umlaufparameter
+zwischen 0 und 1 oder `null`, wenn keine Startwahl übernommen wurde. Er ist
+kein Prozentwert der einzelnen Konturlängen. Beim manuellen Versetzen eines
+Zugangs sendet der Browser diesen Parameter zurück, einschließlich Phase 0,
+damit Nenn-/Abbrandstart und Eckpaare erhalten bleiben. Datei-, Kontur-,
+Start-/End-, Richtungs-, Korrekturmodus-, Lochoptions- oder Profilübernahmewechsel
+verwerfen diesen Parameter; Platzierung und Skalierung erhalten ihn.
 `heating_start` ist dieser Einschaltpunkt als XYUV-Achsposition im Planungsraum.
 `heat_lead` enthält bei zusätzlichem Vorlauf `[heating_start, start]`, sonst
 `null`. `heat_lead_mm: 10` ist der geforderte Mindestabstand zum Rohteil;
@@ -349,7 +361,7 @@ Kontur-, Start-/End-, Richtungs- oder Profilübernahmewechsel verwerfen Anpassun
 Platzierung und Skalierung erhalten die relativen Positionen. Es erfolgt keine
 Speicherung der Lochverbindungen im Browserspeicher.
 
-Der automatische Zugang erhält die korrespondierenden Konturstarts/-enden.
+Ohne zusätzliche Startwahl erhält der automatische Zugang die korrespondierenden Konturstarts/-enden.
 Er sucht je Ein- und Ausfahrt einen gemeinsamen Punkt beider Blockstirnflächen:
 auf Oberkante und beiden Seiten werden die Projektionen der vier nominellen/korrigierten
 Endpunkte, deren Mittelwert und die oberen Kantenecken als Kandidaten geprüft.
@@ -364,6 +376,22 @@ Bei offenen Konturen werden die letzten 1e-6 mm des Zugangs für den erlaubten
 Endpunktkontakt ausgenommen. Ohne gültigen Kandidaten erfolgt ein Fehler mit
 Hinweis auf Start-/Endänderung oder manuelle Zugänge. Einzeln gewählte Innenkonturen
 im Modus `inner` bleiben bei manuellen Randzugängen.
+
+Bei aktivierter Startwahl kommen gemeinsame Parameter der Nennkonturknoten
+und Schnittpunkte mit den bisherigen Starthöhen als Alternativen hinzu. Beide
+Profile müssen an derselben Parameterposition wieder ihre eigene bisherige
+Höhe erreichen. Nenn- und Abbrandumlauf werden gemeinsam zyklisch verschoben,
+ohne Richtungswechsel oder unabhängiges Neuzuordnen von XY-/UV-Ecken. Bei
+DXF/älteren Profildaten werden erkannte Ecken auch für die Abbildung des
+Nennstarts auf den Offset verwendet. Für jede Alternative werden freie Zugänge
+und Heizvorlauf geprüft. Die Summe der vierdimensionalen Achsweglängen von
+G0-Kaltanfahrt, äußerem Heizvorlauf und Ein-/Ausfahrt entscheidet; der unveränderte
+Konturumfang muss nicht erneut bewertet werden. Ein- und Ausfahrt verwenden
+denselben Randpunkt und Schlitz. Dies ist eine lokale Auswahl auf gleicher Höhe,
+keine globale Startpunkt- oder Zeitoptimierung. Offene Konturen und Teilschnitte
+werden nicht verschoben. Bei Lochschnitten beginnt `routing.stitch()` den
+äußeren Umlauf am gewählten Parameter; Lage und identischer Rückweg der
+vorhandenen Lochverbindungen bleiben erhalten.
 
 Für Eintrittskandidaten prüft die Automatik zusätzlich eine freie Kaltanfahrt
 mit 10 mm Heizvorlauf. Sie bevorzugt unter den gültigen Kandidaten die mit

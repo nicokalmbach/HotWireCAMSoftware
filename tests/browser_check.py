@@ -278,9 +278,10 @@ document.querySelector('iframe').onload = async function() {
         if(!drawnLabels.some(text=>text.includes('Einfahrt')) || !drawnLabels.some(text=>text.includes('Ausfahrt'))) throw new Error('Ein-/Ausfahrt nicht markiert');
         await checkAccessPlacement(this);
         await checkAutomaticAccess(this);
+        await checkShortStart(this);
         await checkHoles(this);
         if(failures.length) throw new Error(failures.join(';'));
-        output.textContent='PASS: Ring und mehrere Innenkonturen automatisch schneiden, Übergänge per Regler und räumlichem/seitlichem Griffziehen verschieben, identischer Rückweg, Exportsperre bei ungültigem Schlitz, Automatik/Abbruch, mobile Darstellung; bestehende Import-/Layout-/CAM-/Zugangsprüfungen';
+        output.textContent='PASS: kurze Anfahrt rechts oben zum 200-mm-Quadrat, fester SVG-Start und Erhalt des gewählten Konturstarts bei manueller Zugangskorrektur; Ring und mehrere Innenkonturen, verschiebbare Schlitze und identischer Rückweg; bestehende Import-/Layout-/CAM-/Zugangsprüfungen';
     } catch(error) { output.textContent='FAIL: '+error.message+' | '+d.querySelector('#status').textContent; }
 };
 </script></body></html>'''

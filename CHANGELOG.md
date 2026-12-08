@@ -7,6 +7,26 @@ keinen Versionswechsel.
 
 ## Unveröffentlicht
 
+### 0.2.9
+
+- Automatische Startwahl für vollständige geschlossene Konturen ergänzt:
+  gemeinsame XY-/UV-Alternativen auf gleicher Starthöhe nach Kaltanfahrt,
+  Heizvorlauf und Ein-/Ausfahrt bewerten. Zentriertes 200-mm-Quadrat beginnt
+  damit rechts oben; Ein- und Ausfahrt nutzen denselben Schlitz. Richtung,
+  Eckpaare und Lochverbindungen bleiben erhalten. Option für feste Starts
+  abwählbar, offene Konturen und Teilschnitte unverändert.
+- Gewählten Konturstart beim manuellen Versetzen der Zugänge erhalten;
+  neue Kontur-/Startvorgaben verwerfen die übernommene Wahl. API ohne das
+  neue Flag `auto_start` behält ihre bisherigen festen Konturstarts.
+- Ergänzende Prüfung der Startwahl: acht neue Python-Tests bestanden,
+  insgesamt 86/88; die vorab bestätigten Fehler `test_partial_contour_start_end`
+  und `test_crossed_wire_surface` bleiben offen.
+  Erweiterte Chrome-Prüfung außerhalb der Sandbox bestanden, einschließlich
+  Quadratimport, rechter Anfahrt, festem SVG-Start und Erhalt des Konturstarts
+  bei manueller Zugangskorrektur. Keine Hardwareprüfung.
+- Versionsnummer und betroffene Dokumentation auf 0.2.9 aktualisiert;
+  kein Release oder Tag angelegt.
+
 ### 0.2.8
 
 - Enthaltene geschlossene Konturen automatisch erkennen und zwischen XY/UV nach

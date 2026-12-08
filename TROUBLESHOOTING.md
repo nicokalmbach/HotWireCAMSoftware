@@ -51,6 +51,7 @@ Der Installer überschreibt keine vorhandenen Benutzer, Installationen oder Dien
 | Andere Profilseite ändert ihre Positionsfelder mit | Seit 0.2.2 sind die Mittelpunkte der gesamten Dateiausdehnungen gekoppelt. Verschiedene Skalierungen können deshalb unterschiedliche Werte für die unteren linken Ecken erfordern. Das gilt auch beim Wiederherstellen einer separaten UV-Datei. |
 | Automatik meldet Abbrandbahn außerhalb des Blocks | Kontur und Materialschnitt müssen einschließlich Abbrand im Block bleiben; nur der separate Heizvorlauf liegt in der Luft davor. Profil weiter vom Rand platzieren; mindestens den tatsächlichen Abbrand berücksichtigen, an scharfen Ecken kann der Offset weiter reichen. |
 | Kein automatischer Zugang gefunden | Die geprüften geraden Zugänge von oben oder seitlich würden das Bauteil vorzeitig durchqueren. Unterkante und untere Ecken sind gesperrt, da der Block aufliegt. Korrespondierende Konturstarts/-enden ändern oder manuelle Ein-/Ausfahrt planen. Es gibt keine globale Startpunktoptimierung. |
+| Lange Kaltanfahrt zur gegenüberliegenden Blockseite | „Konturstart bei voller Runde für kurze Anfahrt wählen“ aktivieren. Bei vollständigen geschlossenen Umläufen prüft die Automatik gemeinsame Starts auf gleicher Höhe und berücksichtigt auch Kaltanfahrt und Heizvorlauf; ein zentriertes Quadrat kann so rechts oben statt links beginnen. Bei abgewählter Option, offenen Konturen und Teilschnitten bleibt der eingestellte Start fest. Die kalte Fahrt zu einem linken Zugang führt weiterhin außen über den aufliegenden Block. Server nach dem Update neu starten und Seite mit `Strg+F5` neu laden. |
 | Kaltanfahrt im Export verläuft am Materialrand | Jeder Export beginnt am per Schalter gesetzten Maschinennullpunkt und fährt mit M5/G0 außen seitlich oder oben zum Einschaltpunkt mindestens 10 mm vor Materialeintritt. Danach folgen M3/S und G1 mit Schnittvorschub. Die Unterseite ist gesperrt; Spannmittel und Hindernisse im Außenraum sind nicht modelliert. Freigängigkeit praktisch prüfen. |
 | Keine freie Kaltanfahrt / Export trotz gültiger Kontur gesperrt | Schalterlagen und Rohteilmaße prüfen. X/U-Kontakte müssen positiv liegen, Y/V unten. Leere Schalterfelder bedeuten +Raumbreite/2. Liegt der Maschinenstart im aufliegenden Rohteil oder der Schnittstart im unzugänglichen Inneren, kann kein G0-Weg erzeugt werden. Die Schnittvorschau bleibt verfügbar. Start/Austritt außen seitlich oder oben planen. |
 | G-Code-X/U sind gegenüber der Vorschau verschoben | Seit 0.2.3 gilt Maschinenkoordinate = Planungskoordinate − Schalterlage. Standardmäßig entspricht die positive Raumgrenze +Raumbreite/2 dem Maschinen-X/U = 0. Rohteilnullpunkt (Block links unten), Planungsraummitte und Schnittstart sind getrennte Punkte. Das Programm setzt keinen Nullpunkt am Rohteil. |
@@ -152,6 +153,14 @@ Regler, räumliches/seitliches Ziehen, identischen Rückweg, Exportsperren,
 Abbruch/Automatik, Profilerhalt und mobile Darstellung bestand außerhalb der
 Sandbox. Ring-Seitenschnitt visuell kontrolliert. In der Sandbox scheiterte
 Chrome am GPU-Prozess. Keine Hardware-, physische Touch- oder LXC-Prüfung.
+
+Für 0.2.9 besteht die Prüfung der gemeinsamen Startwahl mit 86 von 88
+Python-Tests, darunter alle acht neuen Tests. Die beiden bekannten Fehler
+bleiben unverändert. Die erweiterte Chrome-Prüfung außerhalb der Sandbox
+bestätigt die direkte rechte Anfahrt zum 200-mm-Quadrat, feste SVG-Starts,
+den erhaltenen Konturstart bei manueller Zugangskorrektur und das Zurücksetzen
+bei neuen Startvorgaben. Der Start innerhalb der Sandbox scheiterte am
+GPU-Prozess. Keine Hardwareprüfung.
 
 Bei ungelösten Problemen die Python-Version, Anwendungsversion, ausgeführten Befehle,
 Fehlermeldung sowie erwartetes und tatsächliches Verhalten notieren. Keine Zugangsdaten

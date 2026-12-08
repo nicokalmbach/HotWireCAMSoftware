@@ -354,12 +354,30 @@ def check_room(blocks, width, height):
             raise CamError('Bauteil oder Drahtweg liegt außerhalb des Schneidraums (einschließlich Achsprojektion/Ein- und Ausfahrt).')
 
 
+def level_start_phases(loops):
+    """Gemeinsame Alternativen auf der eingestellten Starthöhe beider Profile."""
+    nominal, _ = loops
+    points, parameters = nominal
+    phases = {0.}
+    for a, b, start, end in zip(points, points[1:], parameters, parameters[1:]):
+        phases.add(start)
+        for axis in (1, 3):
+            delta = b[axis]-a[axis]
+            if abs(delta) > 1e-10:
+                fraction = (points[0][axis]-a[axis])/delta
+                if 0 < fraction < 1:
+                    phases.add(start+fraction*(end-start))
+    return [phase for phase in sorted(phases) if phase < 1-1e-10
+            and all(abs(routing.at(nominal, phase)[axis]-points[0][axis]) < 1e-7
+                    for axis in (1, 3))]
+
+
 def automatic_access(nominal, compensated, full_pairs, block_width, block_height, closed,
-                     entry_validator=None):
+                     entry_validator=None, start_loops=None, project=lambda p: p):
     """Gemeinsame Randpunkte mit sichtbaren Zugängen in 21 Drahtquerschnitten suchen.
 
-    Die Konturstarts bleiben erhalten, damit die bestehende Eckzuordnung nicht
-    durch eine unabhängige Startpunktwahl auf beiden Seiten verändert wird.
+    Optional gleich hohe Konturstarts gemeinsam verschieben. Ein gemeinsamer
+    Parameter erhält die Eckzuordnung von XY/UV und Nenn-/Abbrandbahn.
     """
     obstacles = []
     for full in full_pairs:
@@ -370,8 +388,8 @@ def automatic_access(nominal, compensated, full_pairs, block_width, block_height
             samples.append(Polygon(pts).buffer(-1e-7) if closed else LineString(pts))
         obstacles.append(samples)
 
-    def choose(index):
-        endpoints = [pair[side][index] for pair in (nominal, compensated) for side in (0, 1)]
+    def choose(index, targets):
+        endpoints = [target[side:side+2] for target in targets for side in (0, 2)]
         candidates = []
         reachable = []
         for vertical in (True, False):
@@ -385,10 +403,10 @@ def automatic_access(nominal, compensated, full_pairs, block_width, block_height
                         continue  # Untere Ecken gehören zur gesperrten Auflagefläche.
                     access = [edge, value] if vertical else [value, edge]
                     valid = True
-                    for pair, samples in zip((nominal, compensated), obstacles):
+                    for endpoint, samples in zip(targets, obstacles):
                         for step, obstruction in enumerate(samples):
                             t = step/20
-                            target = [pair[0][index][k]*(1-t)+pair[1][index][k]*t for k in (0, 1)]
+                            target = [endpoint[k]*(1-t)+endpoint[k+2]*t for k in (0, 1)]
                             if math.dist(access, target) < 1e-7:
                                 continue
                             lead = LineString([access, target])
@@ -405,12 +423,15 @@ def automatic_access(nominal, compensated, full_pairs, block_width, block_height
                         if not valid:
                             break
                     if valid:
-                        score = sum(math.dist(access, p) for p in endpoints)
+                        score = (2*math.dist(access+access, project(targets[1])) if start_loops
+                                 else sum(math.dist(access, p) for p in endpoints))
                         candidates.append((score, access))
                         if index == 0 and entry_validator is not None:
                             try:
-                                entry_validator(access+access)
-                                reachable.append((score, access))
+                                heating_start, approach = entry_validator(access+access)
+                                travel = sum(math.dist(a, b) for a, b in zip(approach, approach[1:]))
+                                travel += math.dist(heating_start, access+access)
+                                reachable.append((score+travel if start_loops else score, access))
                             except CamError:
                                 pass
         if not candidates:
@@ -418,10 +439,31 @@ def automatic_access(nominal, compensated, full_pairs, block_width, block_height
                            'Start/Ende ändern oder manuelle Ein-/Ausfahrt verwenden.')
         # Ohne Heizvorlauf bleibt die Geometrie als Entwurf sichtbar; der
         # nachfolgende Anfahrtscheck sperrt das Programm mit genauer Erklärung.
-        return min(reachable or candidates, key=lambda candidate: candidate[0])[1]
+        score, access = min(reachable or candidates, key=lambda candidate: candidate[0])
+        return score, access, bool(reachable) if index == 0 else True
 
-    entry, exit_point = choose(0), choose(-1)
-    return entry+entry, exit_point+exit_point
+    options = []
+    for phase in level_start_phases(start_loops) if start_loops else (0.,):
+        targets = ([routing.at(loop, phase) for loop in start_loops] if start_loops else
+                   [pair[0][0]+pair[1][0] for pair in (nominal, compensated)])
+        end_targets = targets if start_loops else [pair[0][-1]+pair[1][-1]
+                                                  for pair in (nominal, compensated)]
+        try:
+            entry_score, entry, reachable = choose(0, targets)
+            if start_loops:
+                # Volle Runde: denselben Schlitz zurückfahren; die doppelte
+                # Materialstrecke ist bereits in der Eintrittswertung enthalten.
+                exit_score, exit_point = 0., entry
+            else:
+                exit_score, exit_point, _ = choose(-1, end_targets)
+        except CamError:
+            continue
+        options.append((not reachable, entry_score+exit_score, phase, entry, exit_point))
+    if not options:
+        raise CamError('Kein geradliniger automatischer Zugang von oben oder seitlich ohne Konturdurchquerung gefunden. '
+                       'Start/Ende ändern oder manuelle Ein-/Ausfahrt verwenden.')
+    _, _, phase, entry, exit_point = min(options, key=lambda option: option[:2])
+    return entry+entry, exit_point+exit_point, phase
 
 
 def cold_approach(origin, target, block_width, block_height, width, height, clearance=0):
@@ -554,19 +596,34 @@ def plan(data):
     if profiles[0][1] != profiles[1][1]:
         raise CamError('Beide gewählten Konturen müssen entweder offen oder geschlossen sein.')
     closed = profiles[0][1]
+    full_round = closed and all(min((e-s) % 1, 1-(e-s) % 1) < 1e-8
+                                for _, _, s, e, _ in profiles)
+    optimize_start = auto_access and full_round and data.get('auto_start') is True
+    pinned_start = full_round and data.get('contour_phase') is not None
     if (closed and mode in ('left','right')) or (not closed and mode in ('outer','inner')):
         raise CamError('Korrekturseite passt nicht zu offenen/geschlossenen Profilen.')
     if mode == 'inner' and data.get('access') is not True:
         raise CamError('Für Innenkonturen Ein-/Ausfahrt aktivieren und Einfädel- oder Zugangspunkt festlegen.')
+    if optimize_start or pinned_start:
+        # Auch DXF/ältere Profile am gleichen Nenn-/Abbrandeckpunkt beginnen.
+        # Ohne Eckdaten projiziert der Offset einen Eckstart sonst auf eine Kante.
+        for index, (points, c, s, e, contours) in enumerate(profiles):
+            if points.corners is None:
+                vertices = points[:-1]
+                corners = [p for i, p in enumerate(vertices)
+                           if is_corner(vertices[i-1], p, vertices[(i+1) % len(vertices)])]
+                profiles[index] = (Contour(points, corners), c, s, e, contours)
     route, route_nodes, bridges = contour_route(data, profiles, radius, mode)
     if route is None:
         # 1. Vollständiges Nennprogramm auf der Originalkontur aufbauen.
         nominal_profiles = [section(p, s, e, c) for p,c,s,e,_ in profiles]
-        na, nb = synchronize(*nominal_profiles)
+        (na, nb), nominal_parameters = synchronize(*nominal_profiles, parameterized=True)
+        nominal_loop = ([p+q for p, q in zip(na, nb)], nominal_parameters)
         nominal = path_blocks(na, nb, data)
         # 2. Erst danach Abbrand anwenden und gemeinsam neu abtasten.
         compensated = [section(corrected(p,c,radius,mode), s,e,c) for p,c,s,e,_ in profiles]
-        ca, cb = synchronize(*compensated)
+        (ca, cb), compensated_parameters = synchronize(*compensated, parameterized=True)
+        compensated_loop = ([p+q for p, q in zip(ca, cb)], compensated_parameters)
         cut_sections = path_blocks(ca, cb, data)
         # Die gesamte ausgewählte Kontur prüfen, auch bei Teilschnitten.
         full_profiles = [section(p,s,s,True) if c else p for p,c,s,_,_ in profiles]
@@ -576,6 +633,7 @@ def plan(data):
         full_ca, full_cb = synchronize(*full_corrected)
         segment_count = len(ca)-1
     else:
+        nominal_loop, compensated_loop = route['nominal'], route['compensated']
         na, nb = full_a, full_b = [[p[:2] for p in route['nominal'][0]], [p[2:] for p in route['nominal'][0]]]
         ca, cb = full_ca, full_cb = [[p[:2] for p in route['compensated'][0]], [p[2:] for p in route['compensated'][0]]]
         nominal_route = routing.stitch(route, 'nominal')
@@ -594,6 +652,7 @@ def plan(data):
                     if not polygon.is_valid or polygon.area < 1e-6:
                         raise CamError('Innenkontur kollabiert oder überschneidet sich zwischen den Profilebenen.')
     approach = None
+    contour_phase = number(data, 'contour_phase', 0, 1) if pinned_start else 0.
     if auto_access:
         # Im Automatikmodus soll der komplette heiße Weg im Block bleiben.
         try:
@@ -601,10 +660,26 @@ def plan(data):
         except CamError:
             raise CamError('Abbrandbahn liegt außerhalb des Blocks. Profil mit Abstand zum Rand platzieren '
                            'oder Blockmaße prüfen.') from None
-        entry, exit_point = automatic_access(
+        entry, exit_point, contour_phase = automatic_access(
             (na, nb), (ca, cb), ((full_a, full_b), (full_ca, full_cb)),
             block_width, block_height, closed,
-            lambda entry: heating_approach(machine_zero,entry,block_width,block_height,width,height))
+            lambda entry: heating_approach(machine_zero,entry,block_width,block_height,width,height),
+            (nominal_loop, compensated_loop) if optimize_start else None,
+            lambda p: axes(p[:2], p[2:], span, z0, z1))
+    if contour_phase:
+        # Nur den gemeinsamen Umlaufbeginn verschieben. Eckpaare, Richtung und
+        # Lochverbindungen behalten ihre ursprüngliche Zuordnung.
+        nominal_points = routing.rotate(nominal_loop, contour_phase)[0]
+        compensated_points = routing.rotate(compensated_loop, contour_phase)[0]
+        na, nb = [p[:2] for p in nominal_points], [p[2:] for p in nominal_points]
+        ca, cb = [p[:2] for p in compensated_points], [p[2:] for p in compensated_points]
+        if route is not None:
+            nominal_points = routing.stitch(route, 'nominal', contour_phase)
+            compensated_points = routing.stitch(route, 'compensated', contour_phase)
+        nominal = path_blocks([p[:2] for p in nominal_points], [p[2:] for p in nominal_points], data)
+        cut_sections = path_blocks([p[:2] for p in compensated_points], [p[2:] for p in compensated_points], data)
+        segment_count = len(compensated_points)-1
+    if auto_access:
         nominal = [entry] + nominal + [exit_point]
         cut_sections = [entry] + cut_sections + [exit_point]
     for aa,bb in ((full_a,full_b),(full_ca,full_cb)):
@@ -671,6 +746,9 @@ def plan(data):
         warnings.append('Automatischer Randzugang nur seitlich oder oben. Kaltanfahrt mit G0 ab Kontaktschalter-Maschinennullpunkt; '
                         'der Außenraum muss frei zugänglich sein. Keine Referenzfahrt oder Prüfung von Spannmitteln. '
                         'Ein-/Ausfahrt schneidet mit. Zugang in 21 Zwischenquerschnitten geprüft.')
+        if optimize_start:
+            warnings.append('Konturstart gemeinsam auf gleicher Höhe gewählt: kurze Gesamtstrecke aus Kaltanfahrt, '
+                            'Heizvorlauf und Ein-/Ausfahrt. Lokale Auswahl, keine globale Wegoptimierung.')
     code = None
     program = None
     if approach_error:
@@ -706,6 +784,7 @@ def plan(data):
             'start':blocks[0], 'end':blocks[-1], 'approach': approach,
             'heating_start': heating_start, 'heat_lead': heat_lead, 'heat_lead_mm': HEAT_LEAD_MM,
             'approach_error': approach_error, 'machine_zero': machine_zero,
+            'contour_phase': contour_phase if optimize_start or pinned_start else None,
             'raw_origin': [-block_width/2, 0., -block_width/2, 0.],
             'machine_path': [[v-zero for v,zero in zip(p,machine_zero)] for p in blocks],
             'access_enabled': auto_access or data.get('access') is True}

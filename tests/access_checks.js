@@ -161,3 +161,46 @@ async function checkAutomaticAccess(frame) {
         check(near(values('entry'),before2D.map((v,i)=>v+(i%2?5:0))),'Zugangsgriff im Seitenschnitt springt');
     } finally {canvas.setPointerCapture=capture;}
 }
+
+async function checkShortStart(frame) {
+    const d=frame.contentDocument,w=frame.contentWindow,form=d.querySelector('#job-form'),canvas=d.querySelector('#preview');
+    const check=(ok,message)=>{if(!ok)throw new Error('Kurze Anfahrt: '+message);};
+    const ready=()=>!d.querySelector('#download').disabled;
+    let response,payload;
+    const originalFetch=w.fetch;
+    w.fetch=async (url,options)=>{
+        if(url==='/api/plan')payload=JSON.parse(options.body);
+        const result=await originalFetch.call(w,url,options);
+        if(url==='/api/plan' && result.ok)response=await result.clone().json();
+        return result;
+    };
+    try {
+        d.querySelector('#demo').click();
+        const values={width:500,height:400,span:700,block_width:300,block_height:300,block_span:300,s_max:1000};
+        for(const [name,value] of Object.entries(values))form.elements[name].value=value;
+        if(!d.querySelector('#same-profile').checked)d.querySelector('#same-profile').click();
+        form.elements.controller_confirmed.click();
+        check(form.elements.auto_start.checked,'Startwahl nicht standardmäßig aktiv');
+        const transfer=new w.DataTransfer();
+        transfer.items.add(new w.File(['<svg width="200mm" height="200mm" viewBox="0 0 200 200"><rect width="200" height="200"/></svg>'],'quadrat.svg',{type:'image/svg+xml'}));
+        d.querySelector('#profile-file').files=transfer.files;
+        d.querySelector('#profile-file').dispatchEvent(new w.Event('change',{bubbles:true}));
+        await waitFor(()=>d.querySelector('#info-xy').textContent.includes('quadrat.svg'));
+        form.requestSubmit();await waitFor(ready);
+        check(response.sections[1][0]>100 && response.sections[1][1]>250 && response.approach.length===2,'Quadrat beginnt nicht rechts oben mit direkter Kaltanfahrt');
+        check(JSON.stringify(response.start)===JSON.stringify(response.end),'Ein-/Ausfahrt verwenden verschiedene Schlitze');
+        form.elements.auto_start.click();await waitFor(ready);
+        check(response.sections[1][0]<0 && response.contour_phase===null,'Fester SVG-Start wird nicht wiederhergestellt');
+        form.elements.auto_start.click();await waitFor(ready);
+        const phase=response.contour_phase, contour=response.sections.slice(1,-1);
+        d.querySelector('#pick-entry').click();
+        for(const key of ['ArrowUp','Enter'])canvas.dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+        await waitFor(ready);
+        check(form.elements.access.checked && form.elements.auto_start.disabled,'Manueller Zugang nicht übernommen');
+        check(payload.contour_phase===phase && JSON.stringify(response.sections.slice(1,-1))===JSON.stringify(contour),'Manuelle Korrektur verliert optimierten Konturstart');
+        form.elements.xy_start.value=50;form.elements.xy_end.value=50;
+        form.elements.uv_start.value=50;form.elements.uv_end.value=50;
+        form.elements.xy_start.dispatchEvent(new w.Event('input',{bubbles:true}));await waitFor(ready);
+        check(!('contour_phase' in payload) && response.contour_phase===null,'Neue Startvorgabe behält alte Startwahl');
+    } finally {w.fetch=originalFetch;}
+}

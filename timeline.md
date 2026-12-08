@@ -5,6 +5,30 @@ Für jede neue Version einen eigenen Eintrag mit den tatsächlich durchgeführte
 selben Arbeitsschritt aktualisieren. Eine Versionsnummer dokumentiert den
 Projektstand; ein GitHub-Release oder Tag ist dadurch nicht automatisch erstellt.
 
+## 0.2.9
+
+- Startwahl um gleich hohe Alternativen auf der vollständigen Außenrunde
+  erweitert. Kaltanfahrt, 10-mm-Heizvorlauf und beide Materialzugänge in
+  Achskoordinaten bewerten; XY/UV und Nenn-/Abbrandbahn gemeinsam verschieben.
+  Beim zentrierten 200-mm-SVG-Quadrat rechte obere Einfahrt und identischen
+  Rückweg durch denselben Schlitz statt Anfahrt zur gegenüberliegenden Seite
+  bestätigt. Richtung, Eckzuordnung und Lochverbindungen erhalten.
+- Startwahl in der Oberfläche standardmäßig aktiv und für feste Konturstarts
+  abwählbar. Offene Konturen und Teilschnitte nicht verschoben. Gewählten
+  Umlaufbeginn auch beim manuellen Versetzen eines Zugangs erhalten; neue
+  Kontur-/Startvorgaben verwerfen ihn. Alte API-Anfragen ohne `auto_start`
+  behalten ihre bisherigen Starts.
+- Versionsnummer und betroffene Dokumentation im selben Schritt auf 0.2.9
+  aktualisiert. Kein Release oder Tag angelegt.
+- Ergänzende Prüfung: acht neue Python-Tests bestanden, insgesamt 86/88.
+  Die bereits im Ausgangsstand reproduzierten Fehler `test_partial_contour_start_end`
+  und `test_crossed_wire_surface` bleiben offen. Erweiterter Chrome-Test
+  außerhalb der Sandbox bestanden: rechter Quadratstart, Rückkehr zum festen
+  SVG-Start, manuelle Zugangskorrektur mit erhaltenem Konturstart und neue
+  Startvorgaben sowie bisherige Layout-/Import-/Loch-/Exportprüfungen.
+  Browserstart in der Sandbox scheiterte erneut am GPU-Prozess. Keine
+  Hardware-, physische Touch- oder LXC-Prüfung durchgeführt.
+
 ## 0.2.8
 
 - Geometrische Verschachtelung unabhängig von Füllung, Richtung und Teilpfadfolge

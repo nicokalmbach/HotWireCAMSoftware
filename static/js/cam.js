@@ -52,6 +52,7 @@ const dropzone = document.querySelector('#workspace-dropzone');
 const accessSide = document.querySelector('#access-side');
 const accessPickHelp = document.querySelector('#access-pick-help');
 let accessPick = null, accessDrag = null, suppressAccessClick = false;
+let contourPhase = null;
 let separateUVContour = '0';
 const generations = {xy: 0, uv: 0};
 let result = null, revision = 0, playing = false, lastFrame = null, animationFrame = null;
@@ -70,10 +71,13 @@ function planningData() {
     }
     if (sameProfile.checked) data.uv_contour = form.elements.xy_contour.value;
     data.bridges = form.elements.include_holes.checked ? bridgeOverrides.map(item => ({...item})) : [];
+    // Beim Versetzen eines Zugangs den gemeinsam gewählten Konturstart erhalten.
+    if (form.elements.access.checked && contourPhase !== null) data.contour_phase = contourPhase;
     return data;
 }
 function showResult(dataResult) {
     result = dataResult;
+    contourPhase = result.contour_phase ?? null;
     rememberBridges(result);
     if (form.elements.auto_access.checked && result.access_enabled) {
         for (const [phase, point] of [['entry',result.sections[0]],['exit',result.sections.at(-1)]]) {
@@ -145,6 +149,7 @@ async function responseJSON(response) {
     return data;
 }
 function setProfile(name, data, filename) {
+    contourPhase = null;
     clearBridgeEdits();
     profiles[name] = data;
     filenames[name] = filename;
@@ -195,6 +200,7 @@ function updateSharedProfile() {
     draw();
 }
 sameProfile.addEventListener('change', () => {
+    contourPhase = null;
     clearBridgeEdits();
     if (sameProfile.checked) separateUVContour = document.querySelector('#contour-uv').value || '0';
     invalidate();
@@ -311,11 +317,13 @@ form.addEventListener('input', event => {
     const match = event.target.name?.match(/^(xy|uv)_(x|y|scale)$/);
     if (match) coupleCenters(match[1]);
     if (/^(xy|uv)_(contour|start|end|reverse)$/.test(event.target.name) || event.target.name === 'include_holes') clearBridgeEdits();
+    if (/^(xy|uv)_(contour|start|end|reverse)$/.test(event.target.name) || ['include_holes','mode'].includes(event.target.name)) contourPhase = null;
     updateBlockDistances(); invalidate();
 });
 function updateAccess() {
     if (form.elements.mode.value === 'inner') form.elements.auto_access.checked = false;
     form.elements.auto_access.disabled = form.elements.mode.value === 'inner';
+    form.elements.auto_start.disabled = !form.elements.auto_access.checked;
     document.querySelectorAll('#access-fields input').forEach(input => {
         input.disabled = !form.elements.access.checked;
     });
@@ -420,6 +428,7 @@ document.addEventListener('keydown', event => {
 form.addEventListener('change', event => {
     if(event.target.closest('#vorschau, .layout-controls')) return;
     if (/^(xy|uv)_(contour|start|end|reverse)$/.test(event.target.name) || event.target.name === 'include_holes') clearBridgeEdits();
+    if (/^(xy|uv)_(contour|start|end|reverse)$/.test(event.target.name) || ['include_holes','mode'].includes(event.target.name)) contourPhase = null;
     if (event.target === form.elements.access && event.target.checked) form.elements.auto_access.checked = false;
     if (event.target === form.elements.auto_access && event.target.checked) form.elements.access.checked = false;
     updateAccess(); invalidate();
