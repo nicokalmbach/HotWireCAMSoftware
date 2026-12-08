@@ -230,9 +230,13 @@ als eigener Benutzer unter systemd und startet mit dem Container. Die Website is
 standardmäßig im lokalen Netzwerk erreichbar. Kopierbare Befehle und alle Schritte
 stehen in [INSTALLATION_DEBIAN.md](INSTALLATION_DEBIAN.md).
 
-Die Installer-Dateien müssen zuvor auf GitHub bereitgestellt sein. Eine vollständige
-LXC-Installation wurde hier noch nicht durchgeführt. Ein Update-Script ist geplant;
-der Erstinstaller überschreibt keine bestehende Installation.
+Auf dem Hochschulserver wurde das manuelle Update von 0.1.1 auf 0.2.9 mit
+Sicherung, separatem Test-Worktree und anschließender HTTP-/CAM-API-Prüfung
+durchgeführt. Ablauf und Prüfgrenzen stehen unter
+[Updates und Prüfstand](INSTALLATION_DEBIAN.md#7-updates-und-prüfstand).
+Eine vollständige Neuinstallation auf Debian 13 LXC bleibt separat zu prüfen.
+Ein automatisches Update-Script ist geplant; der Erstinstaller überschreibt
+keine bestehende Installation.
 
 ## Anwendung starten
 

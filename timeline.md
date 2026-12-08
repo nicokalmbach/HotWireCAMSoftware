@@ -7,6 +7,19 @@ Projektstand; ein GitHub-Release oder Tag ist dadurch nicht automatisch erstellt
 
 ## 0.2.9
 
+- Hochschulserver manuell von 0.1.1 auf Commit `dab91e8` (0.2.9) aktualisiert:
+  bestehende Installation, Konfiguration und Dienstdatei gesichert, Archiv auf
+  Lesbarkeit geprüft und den Zielstand separat mit der vorhandenen Python-Umgebung
+  getestet. Vom Betreiber übermitteltes Ergebnis: 86/88 Tests erfolgreich,
+  dieselben bekannten Fehler bei `test_partial_contour_start_end` und
+  `test_crossed_wire_surface`. Fast-forward und Neustart mit anschließend
+  aktivem Dienst vom Betreiber bestätigt. Extern HTTP 200 und Version 0.2.9,
+  Inhalte aller sechs CSS-/JavaScript-Dateien nach LF-Normalisierung,
+  Ringimport mit Lochschnitt und identischem Schlitzrückweg sowie automatische
+  Quadrat-Startwahl rechts oben bis zum rückgeprüften G-Code bestätigt.
+  Commit-Eintrag in den Installationsmetadaten auf den Zielcommit nachgeführt
+  und vom Betreiber bestätigt; keine
+  Wiederherstellung, vollständige Neuinstallation oder Hardwareprüfung.
 - Startwahl um gleich hohe Alternativen auf der vollständigen Außenrunde
   erweitert. Kaltanfahrt, 10-mm-Heizvorlauf und beide Materialzugänge in
   Achskoordinaten bewerten; XY/UV und Nenn-/Abbrandbahn gemeinsam verschieben.
@@ -26,8 +39,9 @@ Projektstand; ein GitHub-Release oder Tag ist dadurch nicht automatisch erstellt
   außerhalb der Sandbox bestanden: rechter Quadratstart, Rückkehr zum festen
   SVG-Start, manuelle Zugangskorrektur mit erhaltenem Konturstart und neue
   Startvorgaben sowie bisherige Layout-/Import-/Loch-/Exportprüfungen.
-  Browserstart in der Sandbox scheiterte erneut am GPU-Prozess. Keine
-  Hardware-, physische Touch- oder LXC-Prüfung durchgeführt.
+  Browserstart in der Sandbox scheiterte erneut am GPU-Prozess. Diese
+  ursprüngliche Entwicklungsprüfung umfasste keine Hardware-, physische
+  Touch- oder LXC-Prüfung.
 
 ## 0.2.8
 

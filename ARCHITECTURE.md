@@ -111,6 +111,14 @@ Benutzer, Pfad und Netzwerkparameter für ein späteres Update-Script fest; sie
 steuert den Dienst nicht unmittelbar. Erstinstallation und späteres Update werden
 getrennt: Vorhandene Pfade, Benutzer oder Dienste führen zum Abbruch, es gibt keinen
 automatischen Rollback. Abgebrochene Installationen bleiben zur Diagnose erhalten.
+
+Der manuell geprüfte Updateweg verwendet eine Sicherung und einen separaten
+Git-Worktree für Tests mit der vorhandenen Python-Umgebung. Nach Fast-forward
+im Installationsverzeichnis und systemd-Neustart wird die Anwendung extern
+geprüft. `INSTALLED_COMMIT` in `install.conf` muss separat nachgeführt werden.
+Details und Prüfgrenzen stehen in
+[INSTALLATION_DEBIAN.md](INSTALLATION_DEBIAN.md#7-updates-und-prüfstand).
+
 Das Update-Script ist noch nicht implementiert. Python-Abhängigkeiten sind über
 Versionsbereiche definiert, nicht vollständig durch eine Lockdatei festgeschrieben.
 

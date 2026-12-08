@@ -152,8 +152,12 @@ Die Software kommuniziert weiterhin nicht mit einer Maschine.
 
 - Implementiert: interaktiver GitHub-Erstinstaller für Debian 13 LXC, eigener
   Benutzer, Python-Umgebung, Gunicorn/systemd und Anleitung für Linux-Anfänger.
-- Offen: vollständige Installation und LAN-Zugriff auf dem Debian-13-Zielcontainer
-  prüfen; Installer-Dateien auf GitHub bereitstellen.
+- Bestätigt: Installer-Dateien auf GitHub verfügbar; Hochschulserver manuell
+  von 0.1.1 auf 0.2.9 aktualisiert, einschließlich Sicherungsprüfung, separatem
+  Test-Worktree, Dienstneustart und externer HTTP-/CAM-API-Prüfung.
+- Offen: vollständige Neuinstallation auf Debian 13 LXC und Wiederherstellung
+  aus der Sicherung prüfen. Debian-Version und LXC-Umgebung wurden beim
+  manuellen Update nicht separat verifiziert.
 - Geplant: separates Update-Script mit Prüfung, Sicherung und Wiederherstellung.
   Umsetzung und Betriebsprüfung sind dem Ziel `0.8.0` zugeordnet. Der Installer
   speichert dafür bereits Installationseinstellungen und Git-Commit.

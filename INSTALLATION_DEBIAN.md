@@ -27,6 +27,13 @@ su -
 Die Passworteingabe zeigt keine Zeichen an; das ist normal. Als `root` benötigt
 man kein `sudo`. Ein vorangestelltes `$` oder `#` muss bei keinem Befehl mitkopiert werden.
 
+Bei einer Verbindung mit PuTTY unter Windows die Befehle vollständig kopieren
+und im Terminal mit Rechtsklick oder `Umschalt+Einfg` einfügen, anschließend
+Enter drücken. Diese Einfügewege funktionieren in der Standardkonfiguration;
+`Strg+V` ist dort nicht der übliche Einfügebefehl. Zum Zurückkopieren der Ausgabe
+genügt standardmäßig das Markieren mit der Maus. Siehe
+[PuTTY-Handbuch](https://the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter3.html#using-selection).
+
 System und Anmeldung prüfen:
 
 ```bash
@@ -159,14 +166,23 @@ curl --fail http://127.0.0.1:5001/
 ```
 
 HTML-Text ist hier das erwartete Ergebnis; die gestaltete Seite siehst du im Browser.
-Installationseinstellungen und tatsächlich heruntergeladenen Git-Commit anzeigen:
+Installationseinstellungen und zuletzt eingetragenen Git-Commit anzeigen:
 
 ```bash
 cat /etc/hotwirecam/install.conf
 ```
 
-Diese Datei enthält Metadaten für ein späteres Update-Script. Eine Änderung dort
-ändert den laufenden Dienst noch nicht. Seine aktuelle Konfiguration zeigt:
+Diese Datei enthält Metadaten für ein späteres Update-Script. Nach einem
+manuellen Update muss `INSTALLED_COMMIT` separat nachgeführt werden; die Datei
+belegt allein nicht den laufenden Stand. Den tatsächlichen Git-Stand im
+Installationsverzeichnis zeigt bei den Standardpfaden:
+
+```bash
+runuser -u wyro -- git -C /opt/hotwirecam rev-parse HEAD
+```
+
+Eine Änderung der Metadaten ändert den laufenden Dienst noch nicht.
+Seine aktuelle Konfiguration zeigt:
 
 ```bash
 systemctl cat hotwirecam
@@ -201,13 +217,54 @@ Vor Änderungen am installierten System bietet sich ein Container-Backup oder
 Snapshot in der Containerverwaltung an. Es gibt noch keinen automatischen Rollback.
 Die Python-Abhängigkeiten verwenden Versionsbereiche, keine vollständige Lockdatei.
 
-Der Installer wurde in der Entwicklungsumgebung auf Shell-Syntax, Standardwerte,
-Abbruch, eigene Einstellungen und die Ablehnung ungültiger URLs, Benutzer, Pfade
-und Ports geprüft. Platzhalter der Dienstvorlage und LF-Zeilenenden sind geprüft.
-Die CAM-Tests konnten hier wegen der Windows-Anwendungsrichtlinie beim Laden
-von NumPy nicht ausgeführt werden. Eine vollständige Installation in einem echten
-Debian-13-LXC-Container ist hier nicht ausgeführt worden. Das muss auf dem
-Zielsystem noch validiert werden.
+Für das manuelle Update des Hochschulservers `141.47.91.113:5001` ist
+Folgendes bestätigt: `/etc/hotwirecam/install.conf` nannte `/opt/hotwirecam`,
+Benutzer `wyro` und den bisherigen Commit
+`a24c63f7201d74c612ac03e6cb3f267e926bc4bd` (0.1.1). Das Git-Verzeichnis war vor
+dem Update frei von lokalen Änderungen. Installation, Konfiguration und Dienstdatei
+wurden unter `/var/backups/hotwirecam-vor-update-.tar.gz` gesichert; `tar -tzf`
+konnte das Archiv fehlerfrei lesen. Der Dateiname hat keine Datumsangabe.
+
+Nach `git fetch` wurde Commit `dab91e862be61658166f1533f4f794a43e841586`
+(0.2.9) als separater Worktree unter `/var/lib/hotwirecam/update-0.2.9` angelegt.
+Der Betreiber hat dort mit der vorhandenen Python-Umgebung 88 Tests ausgeführt.
+86 Tests waren erfolgreich; die bereits bekannten Fehler
+`test_partial_contour_start_end` und `test_crossed_wire_surface` wurden erneut bestätigt.
+Das Testkommando, ausgeführt aus dem Worktree:
+
+```bash
+/opt/hotwirecam/.venv/bin/python -m unittest discover -s tests
+```
+
+Danach wurde der Zielcommit im Installationsverzeichnis mit
+`git merge --ff-only dab91e8` übernommen und `hotwirecam` neu gestartet.
+Der Betreiber hat den Fast-forward und den anschließenden Dienststatus `active` bestätigt. Ein
+Neuinstallieren der Python-Abhängigkeiten war für diesen Updateweg nicht nötig:
+Anforderungsdateien und Dienstvorlage sind gegenüber dem bisherigen Commit
+unverändert, die Tests liefen mit der vorhandenen Umgebung.
+
+Extern geprüft wurden HTTP 200 und die Anzeige 0.2.9, die Inhalte aller sechs
+eingebundenen CSS-/JavaScript-Dateien nach LF-Normalisierung sowie SVG-Import und
+Schnittplanung bis zum rückgeprüften G-Code mit synthetischen Testaufträgen:
+Ring mit Loch und identischem Schlitzrückweg sowie 200-mm-Quadrat mit automatischem
+Start rechts oben. Diese Testangaben sind keine Maschinenparameter.
+
+`INSTALLED_COMMIT` in `/etc/hotwirecam/install.conf` wurde anschließend auf
+`dab91e862be61658166f1533f4f794a43e841586` nachgeführt; der Betreiber hat den
+ausgelesenen Wert bestätigt.
+Die Sicherung und der separate Test-Worktree bleiben vorerst erhalten. Eine
+Wiederherstellung wurde nicht ausgeführt. Debian-Version und LXC-Umgebung wurden
+bei dieser Prüfung nicht separat verifiziert; ein vollständiger Neuinstallationslauf
+und Hardwarebetrieb waren nicht Teil des Updates.
+
+Der Installer wurde ursprünglich in der Entwicklungsumgebung auf Shell-Syntax,
+Standardwerte, Abbruch, eigene Einstellungen und die Ablehnung ungültiger URLs,
+Benutzer, Pfade und Ports geprüft. Platzhalter der Dienstvorlage und LF-Zeilenenden
+sind geprüft.
+Bei dieser ursprünglichen Installerprüfung konnten die CAM-Tests wegen der
+Windows-Anwendungsrichtlinie beim Laden von NumPy nicht ausgeführt werden.
+Eine vollständige Installation in einem echten Debian-13-LXC-Container ist hier
+nicht ausgeführt worden. Das muss auf dem Zielsystem noch validiert werden.
 
 Grundlagen: [Debian 13](https://www.debian.org/releases/trixie/),
 [Flask mit Gunicorn](https://flask.palletsprojects.com/en/stable/deploying/gunicorn/).

@@ -9,6 +9,12 @@ keinen Versionswechsel.
 
 ### 0.2.9
 
+- Hochschulserver manuell von 0.1.1 auf Commit `dab91e8` (0.2.9) aktualisiert:
+  Sicherung auf Lesbarkeit geprüft, Zielstand separat getestet und Dienst neu
+  gestartet. 86/88 Tests erfolgreich, ausschließlich die beiden bekannten Fehler;
+  externe HTTP-, Asset- und CAM-API-Prüfung bis zum G-Code erfolgreich.
+  Installationsmetadaten auf den bestätigten Zielcommit nachgeführt. Ablauf und Prüfgrenzen in
+  [INSTALLATION_DEBIAN.md](INSTALLATION_DEBIAN.md#7-updates-und-prüfstand) dokumentiert.
 - Automatische Startwahl für vollständige geschlossene Konturen ergänzt:
   gemeinsame XY-/UV-Alternativen auf gleicher Starthöhe nach Kaltanfahrt,
   Heizvorlauf und Ein-/Ausfahrt bewerten. Zentriertes 200-mm-Quadrat beginnt
